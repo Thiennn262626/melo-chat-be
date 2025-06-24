@@ -8,7 +8,10 @@ import (
 )
 
 func main() {
-	config.LoadEnv()
+	err := config.LoadEnv()
+	if err != nil {
+		panic(err)
+	}
 	config.ConnectDB()
 
 	router := gin.Default()

@@ -3,7 +3,7 @@ package config
 import (
 	"context"
 	"log"
-	"os"
+
 	"time"
 
 	"go.mongodb.org/mongo-driver/mongo"
@@ -14,8 +14,8 @@ var MongoClient *mongo.Client
 var MongoDatabase *mongo.Database
 
 func ConnectDB() {
-	uri := os.Getenv("MONGODB_URI")
-	dbName := os.Getenv("MONGODB_DATABASE")
+	uri := ENV.MongoDB.URI
+	dbName := ENV.MongoDB.NAME
 
 	clientOpts := options.Client().ApplyURI(uri)
 

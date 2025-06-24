@@ -1,7 +1,7 @@
 package routes
 
 import (
-	websocket "melo-chat-be/core/websockets"
+	websocket "melo-chat-be/core/websocket"
 
 	"github.com/gin-gonic/gin"
 )
