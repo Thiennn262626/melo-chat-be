@@ -18,7 +18,7 @@ func GenerateJWT(username string) (string, error) {
 		return "", err
 	}
 
-	jwtKey := []byte(config.ENV.JWTKey.JwtSecretRefresh)
+	jwtKey := []byte(config.ENV.JWTKey.JwtSecretAccess)
 	if len(jwtKey) == 0 {
 		log.Fatal("JWT_SECRET is not set in environment variables")
 	}
