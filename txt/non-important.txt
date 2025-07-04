@@ -1,0 +1,103 @@
+1. users – Thông tin người dùng & cá nhân
+{
+  "_id": ObjectId("..."),
+  "username": "thien123",
+  "email": "thien@example.com",
+  "password_hash": "...",
+  "avatar_url": "...",
+  "status": "online", // or offline
+  "bio": "Lập trình viên thích chat",
+  "gender": "male",
+  "dob": "1999-12-12",
+  "last_login": ISODate("2025-07-04T07:30:00Z"),
+  "created_at": ISODate("2025-01-01T00:00:00Z")
+}
+
+2. auth_sessions – Quản lý phiên đăng nhập/token
+{
+  "_id": ObjectId("..."),
+  "user_id": ObjectId("..."),
+  "refresh_token": "...",
+  "user_agent": "Mozilla/5.0",
+  "ip_address": "192.168.1.1",
+  "expires_at": ISODate("2025-08-01T00:00:00Z")
+}
+
+3. rooms – Cuộc trò chuyện (1-1 hoặc nhóm)
+{
+  "_id": ObjectId("..."),
+  "type": "direct", // or "group"
+  "name": "Lập trình Go", // nhóm
+  "participants": [
+    {
+      "user_id": ObjectId("..."),
+      "username": "thien123"
+    },
+    {
+      "user_id": ObjectId("..."),
+      "username": "linh456"
+    }
+  ],
+  "last_message": {
+    "content": "Hello!",
+    "sender_id": ObjectId("..."),
+    "sent_at": ISODate("2025-07-04T09:00:00Z")
+  },
+  "created_at": ISODate("2025-01-01T00:00:00Z")
+}
+
+4. messages – Lưu tin nhắn, phân trang hiệu quả
+{
+  "_id": ObjectId("..."),
+  "room_id": ObjectId("..."),
+  "sender_id": ObjectId("..."),
+  "sender_username": "thien123", // snapshot
+  "content": "Xin chào!",
+  "type": "text", // or image, file...
+  "sent_at": ISODate("2025-07-04T08:30:00Z"),
+  "is_deleted": false
+}
+
+5. notifications – Thông báo tin nhắn
+{
+  "_id": ObjectId("..."),
+  "user_id": ObjectId("..."),
+  "room_id": ObjectId("..."),
+  "message_id": ObjectId("..."),
+  "content": "Bạn có tin nhắn mới từ Linh",
+  "seen": false,
+  "created_at": ISODate("2025-07-04T08:30:00Z")
+}
+
+6. recent_chats – preload danh sách cuộc trò chuyện gần nhất
+{
+  "_id": ObjectId("..."),
+  "user_id": ObjectId("..."),
+  "chats": [
+    {
+      "room_id": ObjectId("..."),
+      "last_message": "Hello bro",
+      "unread_count": 3,
+      "updated_at": ISODate("2025-07-04T08:00:00Z")
+    },
+    ...
+  ]
+}
+
+7. friendships – Kết bạn
+{
+  "_id": ObjectId("..."),
+  "user_id": ObjectId("..."),
+  "friend_id": ObjectId("..."),
+  "status": "pending", // accepted, blocked, rejected
+  "requested_at": ISODate("2025-07-01T08:00:00Z"),
+  "accepted_at": null
+}
+
+8. blocks – Danh sách chặn
+{
+  "_id": ObjectId("..."),
+  "blocker_id": ObjectId("..."),
+  "blocked_id": ObjectId("..."),
+  "blocked_at": ISODate("2025-07-01T10:00:00Z")
+}

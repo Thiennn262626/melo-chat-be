@@ -5,7 +5,10 @@ import (
 )
 
 func RegisterCommonRouter(router *gin.RouterGroup) {
-	router.GET("/", func(ctx *gin.Context) {
-		ctx.JSON(200, "success")
-	})
+	common := router.Group("/ping")
+	{
+		common.GET("/", func(ctx *gin.Context) {
+			ctx.JSON(200, "success")
+		})
+	}
 }

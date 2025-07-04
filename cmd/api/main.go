@@ -13,12 +13,11 @@ func main() {
 		panic(err)
 	}
 	config.ConnectDB()
+	config.InitRedis()
 
 	router := gin.Default()
-
 	routes.SetupRoutes(router)
 
 	port := config.GetPort()
-
 	router.Run(":" + port)
 }

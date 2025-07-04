@@ -7,13 +7,17 @@ import (
 )
 
 func SetupRoutes(router *gin.Engine) {
-	AuthRoutes(router)
+	// group /api
 	api := router.Group("/api")
 	{
-		api.GET("/ping", func(c *gin.Context) {
-			c.JSON(200, gin.H{"message": "pong"})
-		})
+		// ping
+		RegisterCommonRouter(api)
+		// authentication
+		AuthRoutes(api)
+		// user
+		UserRouter(api)
 	}
 
+	// websocket
 	router.GET("/ws", websocket.HandleWebSocket)
 }
