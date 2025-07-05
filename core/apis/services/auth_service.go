@@ -14,11 +14,16 @@ type AuthService struct {
 }
 
 type RegisterRequest struct {
-	Username string
 	Email    string
 	Password string
+	Username string
 	DOB      string
 	Gender   string
+}
+
+type LoginRequest struct {
+	Email    string
+	Password string
 }
 
 func (s *AuthService) Register(ctx context.Context, req RegisterRequest) (*entities.User, error) {
@@ -54,4 +59,20 @@ func (s *AuthService) Register(ctx context.Context, req RegisterRequest) (*entit
 		Bio:      user.Bio,
 		Avatar:   user.AvatarURL,
 	}, nil
+}
+
+func (s *AuthService) Login(ctx context.Context, req LoginRequest) (*string, error) {
+	// var user &models.UserModel{}
+	account_info, err := s.Repo.FindAccountByEmail(ctx, req.Email)
+	if err != nil {
+		return nil, errors.New("Sai tài khoản hoặc mật khẩu!")
+	}
+	if !utils.CheckPasswordHash(req.Password, account_info.PasswordHash) {
+		return nil, errors.New("Sai tài khoản hoặc mật khẩu!")
+	}
+	token, err := utils.JWT.GenerateAccessToken(account_info.Email)
+	if err != nil {
+		return nil, errors.New("Không tạo được token")
+	}
+	return &token, nil
 }

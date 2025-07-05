@@ -1,18 +1,16 @@
 package middlewares
 
 import (
-	"context"
-	"melo-chat-be/config"
+	"log"
+	"melo-chat-be/core/dependencies"
 	"melo-chat-be/core/utils"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
-	"go.mongodb.org/mongo-driver/bson"
 )
 
-func AuthMiddleware() gin.HandlerFunc {
+func AuthMiddleware(container *dependencies.Container) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Lấy token từ header Authorization: Bearer <token>
 		authHeader := c.GetHeader("Authorization")
@@ -32,24 +30,23 @@ func AuthMiddleware() gin.HandlerFunc {
 		tokenString := parts[1]
 
 		claims, err := utils.JWT.DecodeAccessToken(tokenString)
-
+		if err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": err})
+			c.Abort()
+			return
+		}
+		log.Println("claims: ", claims)
 		username := claims.Subject
 
-		// Tìm user trong DB
-		userCollection := config.GetCollection("users")
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-
-		var user bson.M
-		err = userCollection.FindOne(ctx, bson.M{"username": username}).Decode(&user)
+		account_info, err := container.AuthController.Service.Repo.FindAccountByEmail(c, username)
 		if err != nil {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Người dùng không tồn tại"})
 			c.Abort()
 			return
 		}
-
+		log.Println("account_info: ", account_info)
 		// Gán thông tin user vào context
-		c.Set("user", user)
+		c.Set("email", account_info.Email)
 
 		c.Next()
 	}

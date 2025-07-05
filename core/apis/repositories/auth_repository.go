@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"melo-chat-be/core/entities"
 	"melo-chat-be/core/models"
 	"time"
 
@@ -17,7 +18,16 @@ func NewAuthRepository(db *mongo.Database) *AuthRepository {
 	return &AuthRepository{Collection: db.Collection("users")}
 }
 
-func (r *AuthRepository) FindByEmail(ctx context.Context, email string) (*models.UserModel, error) {
+func (r *AuthRepository) FindByEmail(ctx context.Context, email string) (*entities.User, error) {
+	var user entities.User
+	err := r.Collection.FindOne(ctx, bson.M{"email": email}).Decode(&user)
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+func (r *AuthRepository) FindAccountByEmail(ctx context.Context, email string) (*models.UserModel, error) {
 	var user models.UserModel
 	err := r.Collection.FindOne(ctx, bson.M{"email": email}).Decode(&user)
 	if err != nil {
