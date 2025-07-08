@@ -12,19 +12,19 @@ type UserController struct {
 }
 
 func (uc *UserController) GetMyProfileHandler(ctx *gin.Context) {
-	emailRaw, exists := ctx.Get("email")
+	userIdRaw, exists := ctx.Get("user_id")
 	if !exists {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"errors": "không thể lấy email từ context"})
 		return
 	}
 
-	email, ok := emailRaw.(string)
+	user_id, ok := userIdRaw.(string)
 	if !ok {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"errors": "email trong context không phải kiểu string"})
 		return
 	}
 
-	user_profile, err := uc.Service.GetMyProfile(ctx, email)
+	user_profile, err := uc.Service.GetMyProfile(ctx, user_id)
 	if err != nil {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return

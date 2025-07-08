@@ -24,14 +24,14 @@ func (j *jwt_utils) GenerateAccessToken(userID string) (string, error) {
 	return GenerateJWT(userID, jwtKey, exp)
 }
 
-// func (j *jwt_utils) GenerateRefreshToken(user types.User) (string, error) {
-// 	jwtKey := []byte(config.ENV.JWTKey.JwtSecretRefresh)
-// 	if len(jwtKey) == 0 {
-// 		log.Fatal("JWT_SECRET is not set in environment variables")
-// 	}
-// 	exp := jwt.NewNumericDate(time.Now().Add(time.Duration(config.ENV.JWTKey.RefreshTokenExpires) * time.Second))
-// 	return GenerateJWT(user, jwtKey, exp)
-// }
+func (j *jwt_utils) GenerateRefreshToken(userID string) (string, error) {
+	jwtKey := []byte(config.ENV.JWTKey.JwtSecretRefresh)
+	if len(jwtKey) == 0 {
+		log.Fatal("JWT_SECRET is not set in environment variables")
+	}
+	exp := jwt.NewNumericDate(time.Now().Add(time.Duration(config.ENV.JWTKey.RefreshTokenExpires) * time.Second))
+	return GenerateJWT(userID, jwtKey, exp)
+}
 
 func (j *jwt_utils) DecodeAccessToken(tokenString string) (*jwt.RegisteredClaims, error) {
 	jwtKey := []byte(config.ENV.JWTKey.JwtSecretAccess)
@@ -41,13 +41,13 @@ func (j *jwt_utils) DecodeAccessToken(tokenString string) (*jwt.RegisteredClaims
 	return Decode(tokenString, jwtKey)
 }
 
-// func (j *jwt_utils) DecodeRefreshToken(tokenString string) (*jwt.RegisteredClaims, error) {
-// 	jwtKey := []byte(config.ENV.JWTKey.JwtSecretRefresh)
-// 	if len(jwtKey) == 0 {
-// 		log.Fatal("JWT_SECRET_REFRESH is not set in environment variables")
-// 	}
-// 	return Decode(tokenString, jwtKey)
-// }
+func (j *jwt_utils) DecodeRefreshToken(tokenString string) (*jwt.RegisteredClaims, error) {
+	jwtKey := []byte(config.ENV.JWTKey.JwtSecretRefresh)
+	if len(jwtKey) == 0 {
+		log.Fatal("JWT_SECRET_REFRESH is not set in environment variables")
+	}
+	return Decode(tokenString, jwtKey)
+}
 
 func GenerateJWT(userID string, jwtKey []byte, exp *jwt.NumericDate) (string, error) {
 	// Tạo UUID cho "jit" (JWT ID)
@@ -57,6 +57,7 @@ func GenerateJWT(userID string, jwtKey []byte, exp *jwt.NumericDate) (string, er
 	}
 	// Tạo claims cho JWT
 	claims := jwt.RegisteredClaims{
+		Issuer:    "melo-chat",
 		ExpiresAt: exp,
 		IssuedAt:  jwt.NewNumericDate(time.Now()),
 		ID:        jitUUID.String(),

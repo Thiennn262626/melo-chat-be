@@ -1,0 +1,4 @@
+                                    Cấu trúc Redis
+        Key	                           Mô tả	                                  TTL
+session:<userID>:<jti>	    Lưu metadata của phiên đăng nhập	    TTL = thời gian sống của access token
+blacklist:<jti>	            Đánh dấu token đã bị logout	            TTL = thời gian sống còn lại

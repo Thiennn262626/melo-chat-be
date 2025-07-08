@@ -2,7 +2,9 @@ package controllers
 
 import (
 	"encoding/json"
+	"melo-chat-be/config"
 	"melo-chat-be/core/apis/services"
+	"melo-chat-be/core/utils"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -36,11 +38,93 @@ func (ac *AuthController) LoginHandler(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	token, err := ac.Service.Login(ctx, req)
+
+	token, refresh_token, err := ac.Service.Login(ctx, req)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Sai tài khoản hoặc mật khẩu!"})
+		return
+	}
+
+	ctx.SetCookie(
+		"refresh_token",                   // Tên cookie
+		*refresh_token,                    // Giá trị
+		3600*24*30,                        // Thời gian sống (giây) - ví dụ: 30 ngày
+		config.ENV.CookieSetting.EndPoint, // Chỉ gửi cookie khi gọi endpoint này
+		config.ENV.CookieSetting.Domain,   // Domain (nếu deploy, thay bằng domain của bạn)
+		true,                              // Secure: false nếu test HTTP, true nếu HTTPS
+		true,                              // HttpOnly: ✅ bảo vệ khỏi XSS
+	)
+
+	ctx.JSON(http.StatusOK, gin.H{"token": token})
+}
+
+func (ac *AuthController) LogoutHandler(ctx *gin.Context) {
+	// var req services.LoginRequest
+	// err := json.NewDecoder(ctx.Request.Body).Decode(&req)
+	// if err != nil {
+	// 	ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	// 	return
+	// }
+
+	// token, refresh_token, err := ac.Service.Logout(ctx, req)
+	// if err != nil {
+	// 	ctx.JSON(http.StatusBadRequest, gin.H{"error": "Sai tài khoản hoặc mật khẩu!"})
+	// 	return
+	// }
+
+	// ctx.SetCookie(
+	// 	"refresh_token",                   // Tên cookie
+	// 	"",                                // Giá trị
+	// 	0,                                 // Thời gian sống (giây) - ví dụ: 30 ngày
+	// 	config.ENV.CookieSetting.EndPoint, // Chỉ gửi cookie khi gọi endpoint này
+	// 	config.ENV.CookieSetting.Domain,   // Domain (nếu deploy, thay bằng domain của bạn)
+	// 	true,                              // Secure: false nếu test HTTP, true nếu HTTPS
+	// 	true,                              // HttpOnly: ✅ bảo vệ khỏi XSS
+	// )
+
+	ctx.JSON(http.StatusOK, gin.H{"status": "success"})
+}
+func (ac *AuthController) ReFreshTokenHandler(ctx *gin.Context) {
+	claims, err2 := utils.GetClaims(ctx)
+	if err2 != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": ""})
+		return
+	}
+	token, err := utils.JWT.GenerateAccessToken(claims.Subject)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": ""})
 		return
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{"token": token})
+}
+
+func (ac *AuthController) ListSessionsHandler(ctx *gin.Context) {
+	claims, err2 := utils.GetClaims(ctx)
+	if err2 != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": ""})
+		return
+	}
+	sessions, err := ac.Service.Repo.GetUserSessions(ctx, claims.Subject)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"sessions": sessions})
+}
+
+func (ac *AuthController) LogoutSessionHandler(ctx *gin.Context) {
+	claims, err2 := utils.GetClaims(ctx)
+	if err2 != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": ""})
+		return
+	}
+	jti := ctx.Param("jti")
+
+	err := ac.Service.Repo.RevokeSession(ctx, claims.Subject, jti)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	ctx.JSON(http.StatusOK, gin.H{"message": "Đăng xuất phiên thành công"})
 }
