@@ -36,9 +36,10 @@ func (ac *AuthController) LoginHandler(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+
 	token, err := ac.Service.Login(ctx, req)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "Sai tài khoản hoặc mật khẩu!"})
 		return
 	}
 

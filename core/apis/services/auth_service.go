@@ -62,17 +62,18 @@ func (s *AuthService) Register(ctx context.Context, req RegisterRequest) (*entit
 }
 
 func (s *AuthService) Login(ctx context.Context, req LoginRequest) (*string, error) {
-	// var user &models.UserModel{}
 	account_info, err := s.Repo.FindAccountByEmail(ctx, req.Email)
 	if err != nil {
-		return nil, errors.New("Sai tài khoản hoặc mật khẩu!")
+		return nil, err
 	}
+
 	if !utils.CheckPasswordHash(req.Password, account_info.PasswordHash) {
-		return nil, errors.New("Sai tài khoản hoặc mật khẩu!")
+		return nil, err
 	}
-	token, err := utils.JWT.GenerateAccessToken(account_info.Email)
+
+	token, err := utils.JWT.GenerateAccessToken(account_info.ID)
 	if err != nil {
-		return nil, errors.New("Không tạo được token")
+		return nil, err
 	}
 	return &token, nil
 }

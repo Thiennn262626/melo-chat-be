@@ -36,9 +36,11 @@ func AuthMiddleware(container *dependencies.Container) gin.HandlerFunc {
 			return
 		}
 		log.Println("claims: ", claims)
-		username := claims.Subject
+		user_id := claims.Subject
 
-		account_info, err := container.AuthController.Service.Repo.FindAccountByEmail(c, username)
+		log.Println("user_id: ", user_id)
+
+		account_info, err := container.AuthController.Service.Repo.FindAccountByID(c, user_id)
 		if err != nil {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Người dùng không tồn tại"})
 			c.Abort()
@@ -46,7 +48,7 @@ func AuthMiddleware(container *dependencies.Container) gin.HandlerFunc {
 		}
 		log.Println("account_info: ", account_info)
 		// Gán thông tin user vào context
-		c.Set("email", account_info.Email)
+		c.Set("user_id", account_info.ID)
 
 		c.Next()
 	}

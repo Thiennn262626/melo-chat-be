@@ -13,13 +13,16 @@ type Container struct {
 }
 
 func InitContainer() *Container {
-	authRepo := repositories.NewAuthRepository(config.MongoDatabase)
+	configs := config.MongoDatabase
+
+	authRepo := repositories.NewAuthRepository(configs)
 	authService := &services.AuthService{Repo: authRepo}
 	authController := &controllers.AuthController{Service: authService}
 
-	userRepo := repositories.NewUserRepository(config.MongoDatabase)
+	userRepo := repositories.NewUserRepository(configs)
 	userService := &services.UserService{Repo: userRepo}
 	userController := &controllers.UserController{Service: userService}
+
 	return &Container{
 		AuthController: authController,
 		UserController: userController,
