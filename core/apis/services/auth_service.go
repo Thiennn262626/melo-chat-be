@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"log"
 	"melo-chat-be/core/apis/repositories"
 	"melo-chat-be/core/entities"
 	"melo-chat-be/core/models"
@@ -61,19 +62,35 @@ func (s *AuthService) Register(ctx context.Context, req RegisterRequest) (*entit
 	}, nil
 }
 
-func (s *AuthService) Login(ctx context.Context, req LoginRequest) (*string, error) {
+func (s *AuthService) Login(ctx context.Context, req LoginRequest) (*string, *string, error) {
 	account_info, err := s.Repo.FindAccountByEmail(ctx, req.Email)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	if !utils.CheckPasswordHash(req.Password, account_info.PasswordHash) {
-		return nil, err
+		return nil, nil, err
 	}
 
 	token, err := utils.JWT.GenerateAccessToken(account_info.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return &token, nil
+	refresh_token, err := utils.JWT.GenerateRefreshToken(account_info.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	//save session refresh token
+	claims, err := utils.JWT.DecodeRefreshToken(refresh_token)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	err = s.Repo.SaveSession(ctx, claims.Subject, claims.ID, "macbook", "192.168.1.16", claims.ExpiresAt.Time)
+
+	if err != nil {
+		log.Println(err)
+		return nil, nil, err
+	}
+	return &token, &refresh_token, nil
 }

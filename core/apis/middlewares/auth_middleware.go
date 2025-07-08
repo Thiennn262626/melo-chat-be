@@ -1,6 +1,8 @@
 package middlewares
 
 import (
+	"errors"
+	"fmt"
 	"log"
 	"melo-chat-be/core/dependencies"
 	"melo-chat-be/core/utils"
@@ -8,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
 )
 
 func AuthMiddleware(container *dependencies.Container) gin.HandlerFunc {
@@ -38,18 +41,42 @@ func AuthMiddleware(container *dependencies.Container) gin.HandlerFunc {
 		log.Println("claims: ", claims)
 		user_id := claims.Subject
 
-		log.Println("user_id: ", user_id)
-
 		account_info, err := container.AuthController.Service.Repo.FindAccountByID(c, user_id)
 		if err != nil {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Người dùng không tồn tại"})
 			c.Abort()
 			return
 		}
-		log.Println("account_info: ", account_info)
 		// Gán thông tin user vào context
 		c.Set("user_id", account_info.ID)
 
 		c.Next()
 	}
+}
+
+// ValidateToken giả lập kiểm tra token, bạn cần thay bằng logic thực tế
+func ValidateToken(token string) (*jwt.RegisteredClaims, error) {
+	claims, err := utils.JWT.DecodeAccessToken(token)
+	if err != nil {
+		return nil, err
+	}
+	initKey := fmt.Sprintf("ACCESS_TOKEN_%s", claims.ID) // kiểm tra bằng JTI
+	// Kiểm tra blacklist (giả sử token đã bị thu hồi)
+	blacklisted, err := IsTokenBlacklisted(initKey)
+	if err != nil {
+		return nil, fmt.Errorf("failed to check token blacklist: %w", err)
+	}
+	if blacklisted {
+		return nil, errors.New("token has been revoked")
+	}
+
+	return claims, nil
+}
+
+// IsTokenBlacklisted kiểm tra token dựa trên JTI hoặc userID trong hệ thống blacklist
+func IsTokenBlacklisted(keyCheck string) (bool, error) {
+	log.Println(keyCheck)
+	// TODO: Replace this with actual blacklist lookup from Redis, DB, etc.
+	// Ví dụ: return redisClient.Exists("blacklist:" + jti), nil
+	return false, nil // giả lập: token chưa bị blacklist
 }
