@@ -17,8 +17,12 @@ func AuthRoutes(router *gin.RouterGroup, container *dependencies.Container) {
 		auth.POST("/refresh-token", middlewares.RefreshTokenMiddleware(), authCtr.ReFreshTokenHandler)
 
 		// session handler
-		auth.POST("/logout", middlewares.RefreshTokenMiddleware(), authCtr.LogoutHandler)
-		auth.GET("/sessions", middlewares.RefreshTokenMiddleware(), authCtr.ListSessionsHandler)
-		auth.DELETE("/sessions/:jti", middlewares.RefreshTokenMiddleware(), authCtr.LogoutSessionHandler)
+		protected := auth.Group("/")
+		protected.Use(middlewares.AuthMiddleware(container))
+		{
+			protected.POST("/logout", authCtr.LogoutHandler)
+			protected.GET("/sessions", authCtr.ListSessionsHandler)
+			protected.DELETE("/sessions/:jti", authCtr.LogoutSessionHandler)
+		}
 	}
 }

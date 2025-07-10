@@ -6,11 +6,13 @@ import (
 	"melo-chat-be/core/apis/repositories"
 	"melo-chat-be/core/apis/services"
 	"melo-chat-be/core/utils"
+	"melo-chat-be/core/ws"
 )
 
 type Container struct {
 	AuthController *controllers.AuthController
 	UserController *controllers.UserController
+	WSController   *ws.WSController
 }
 
 func InitContainer() *Container {
@@ -25,8 +27,13 @@ func InitContainer() *Container {
 	userService := &services.UserService{Repo: userRepo}
 	userController := &controllers.UserController{Service: userService}
 
+	wsRepo := ws.NewWSRepository(mongo, redis)
+	wsService := &ws.WSService{Repo: wsRepo}
+	wsController := &ws.WSController{Service: wsService}
+
 	return &Container{
 		AuthController: authController,
 		UserController: userController,
+		WSController:   wsController,
 	}
 }
