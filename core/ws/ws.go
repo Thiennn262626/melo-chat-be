@@ -49,42 +49,55 @@ func (c *WSController) WebSocketHandler(ctx *gin.Context) {
 			json.Unmarshal(msg.Data, &auth)
 			claims, err := utils.JWT.DecodeAccessToken(auth.AccessToken)
 			if err != nil {
-				ctx.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+				c.sendWSError(conn, "Unauthorized")
 				conn.Close()
 				return
 			}
-			log.Println("claims: ", claims)
 			userID := claims.Subject
 			client.UserID = userID
-			// WsManager.Register(client)
+			client.IsAuthenticated = true
+			WsManager.Register(client)
 			c.Service.SaveSession(ctx, client.SessionID, client.ConnID, claims)
+			c.sendWSResponse(conn, "Authentication Successful!")
 
 		case "chat":
+			if !client.IsAuthenticated {
+				c.sendWSError(conn, "Unauthorized: Please authenticate first")
+				continue
+			}
 			var chat models.ChatPayload
+			if err := json.Unmarshal(msg.Data, &chat); err != nil {
+				c.sendWSError(conn, "Payload không hợp lệ")
+				continue
+			}
+			log.Println("\nfromUserID:" + client.UserID + "\ntoUserID:" + chat.ToUserID + "\nmessage:" + chat.Message)
+			conn := WsManager.GetConn(client.UserID)
+			if conn == nil {
+				log.Println("fromUserID, toUserID, message: ", chat.ToUserID, client.UserID, chat.Message)
+				c.sendWSError(conn.Conn, "Unauthorized")
+				return
+			}
 
-			json.Unmarshal(msg.Data, &chat)
 			c.Service.SendToUser(chat.ToUserID, client.UserID, chat.Message)
 
-		case "refresh_token":
-			var refresh models.RefreshTokenPayload
-			json.Unmarshal(msg.Data, &refresh)
-			claims, err := utils.JWT.DecodeAccessToken(refresh.RefreshToken)
-			if err != nil {
-				ctx.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
-				conn.Close()
-				return
-			}
-			log.Println("claims: ", claims)
-			newAccessToken, err := utils.JWT.GenerateAccessToken(claims.Subject)
-			if err != nil {
-				ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-				conn.Close()
-				return
-			}
-			conn.WriteJSON(gin.H{"type": "new_access_token", "access_token": newAccessToken})
-
 		default:
-			conn.WriteJSON(gin.H{"type": "error", "message": "Lệnh không hợp lệ"})
+			c.sendWSError(conn, "Lệnh không hợp lệ")
 		}
 	}
+}
+
+func (c *WSController) sendWSError(conn *websocket.Conn, messageError string) {
+	errData, _ := json.Marshal(models.ErrorMessage{Message: messageError})
+	conn.WriteJSON(models.WSMessage{
+		Type: "error",
+		Data: errData,
+	})
+}
+
+func (c *WSController) sendWSResponse(conn *websocket.Conn, message string) {
+	messageData, _ := json.Marshal(models.ErrorMessage{Message: message})
+	conn.WriteJSON(models.WSMessage{
+		Type: "response",
+		Data: messageData,
+	})
 }

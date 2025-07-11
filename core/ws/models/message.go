@@ -19,3 +19,7 @@ type ChatPayload struct {
 type RefreshTokenPayload struct {
 	RefreshToken string `json:"refresh_token"`
 }
+
+type ErrorMessage struct {
+	Message string `json:"message"`
+}
