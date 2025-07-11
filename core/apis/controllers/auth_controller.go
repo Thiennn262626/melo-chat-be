@@ -85,14 +85,15 @@ func (ac *AuthController) LogoutHandler(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, gin.H{"status": "success"})
 }
 func (ac *AuthController) ReFreshTokenHandler(ctx *gin.Context) {
-	claims, err2 := utils.GetClaims(ctx)
-	if err2 != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": ""})
+	claims, err := utils.GetClaims(ctx)
+	if err != nil {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+
 	token, err := utils.JWT.GenerateAccessToken(claims.Subject)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": ""})
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -100,12 +101,18 @@ func (ac *AuthController) ReFreshTokenHandler(ctx *gin.Context) {
 }
 
 func (ac *AuthController) ListSessionsHandler(ctx *gin.Context) {
-	claims, err2 := utils.GetClaims(ctx)
-	if err2 != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": ""})
+	userIdRaw, exists := ctx.Get("user_id")
+	if !exists {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"errors": "không thể lấy email từ context"})
 		return
 	}
-	sessions, err := ac.Service.Repo.GetUserSessions(ctx, claims.Subject)
+
+	user_id, ok := userIdRaw.(string)
+	if !ok {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"errors": "email trong context không phải kiểu string"})
+		return
+	}
+	sessions, err := ac.Service.Repo.GetUserSessions(ctx, user_id)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -114,14 +121,21 @@ func (ac *AuthController) ListSessionsHandler(ctx *gin.Context) {
 }
 
 func (ac *AuthController) LogoutSessionHandler(ctx *gin.Context) {
-	claims, err2 := utils.GetClaims(ctx)
-	if err2 != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": ""})
+	userIdRaw, exists := ctx.Get("user_id")
+	if !exists {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"errors": "không thể lấy email từ context"})
 		return
 	}
+
+	user_id, ok := userIdRaw.(string)
+	if !ok {
+		ctx.JSON(http.StatusInternalServerError, gin.H{"errors": "email trong context không phải kiểu string"})
+		return
+	}
+
 	jti := ctx.Param("jti")
 
-	err := ac.Service.Repo.RevokeSession(ctx, claims.Subject, jti)
+	err := ac.Service.Repo.RevokeSession(ctx, user_id, jti)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

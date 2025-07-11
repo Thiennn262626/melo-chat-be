@@ -34,7 +34,7 @@ func AuthMiddleware(container *dependencies.Container) gin.HandlerFunc {
 
 		claims, err := utils.JWT.DecodeAccessToken(tokenString)
 		if err != nil {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": err})
+			c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
 			c.Abort()
 			return
 		}

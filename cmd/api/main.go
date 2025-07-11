@@ -20,6 +20,9 @@ func main() {
 	router := gin.Default()
 	routes.SetupRoutes(router, container)
 
+	// ws.WsManager.StartTokenMonitor()
+
 	port := config.GetPort()
 	router.Run(":" + port)
+
 }

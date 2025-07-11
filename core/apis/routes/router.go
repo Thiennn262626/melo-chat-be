@@ -1,8 +1,8 @@
 package routes
 
 import (
+	"melo-chat-be/core/apis/middlewares"
 	"melo-chat-be/core/dependencies"
-	websocket "melo-chat-be/core/websocket"
 
 	"github.com/gin-gonic/gin"
 )
@@ -15,10 +15,18 @@ func SetupRoutes(router *gin.Engine, container *dependencies.Container) {
 		RegisterCommonRouter(api)
 		// authentication
 		AuthRoutes(api, container)
-		// user
-		UserRouter(api, container)
+
+		protected := api.Group("/")
+		protected.Use(middlewares.AuthMiddleware(container))
+		{
+			// user
+			UserRouter(protected, container)
+		}
 	}
 
 	// websocket
-	router.GET("/ws", websocket.HandleWebSocket)
+	ws := router.Group("/ws")
+	{
+		WebSocketRouter(ws, container)
+	}
 }

@@ -21,8 +21,7 @@ func RefreshTokenMiddleware() gin.HandlerFunc {
 		// TODO: Kiểm tra token có hợp lệ không
 		claims, err := ValidateRefreshToken(cookieHeader)
 		if err != nil {
-
-			ctx.JSON(http.StatusUnauthorized, gin.H{"error": err})
+			ctx.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
 			return
 		}
 
