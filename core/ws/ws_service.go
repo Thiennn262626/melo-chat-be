@@ -14,6 +14,7 @@ type WSService struct {
 }
 
 func (s *WSService) SendToUser(toUserID, fromUserID, message string) {
+	//nếu người nhận offline thì chỉ lưu vào database thôi, nếu người nhận onl thì gửi tin nhắn realtime sau đó lưu tin nhắn vào database
 	conn := WsManager.GetConn(toUserID)
 	if conn == nil {
 		log.Println("fromUserID, toUserID, message: ", fromUserID, toUserID, message)
@@ -21,7 +22,7 @@ func (s *WSService) SendToUser(toUserID, fromUserID, message string) {
 		s.Repo.SaveMessageOffline(fromUserID, toUserID, message)
 		return
 	}
-
+	// gửi tin nhắn đến user B
 	conn.Conn.WriteJSON(gin.H{
 		"type":    "chat",
 		"from":    fromUserID,
