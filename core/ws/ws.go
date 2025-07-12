@@ -35,6 +35,10 @@ func (c *WSController) WebSocketHandler(ctx *gin.Context) {
 		ConnID:    uuid.NewString(),
 	}
 
+	defer func() {
+		WsManager.Unregister(client) // Đảm bảo xóa khi vòng lặp kết thúc
+	}()
+
 	// Lặp đọc tin nhắn
 	for {
 		var msg models.WSMessage
@@ -45,59 +49,57 @@ func (c *WSController) WebSocketHandler(ctx *gin.Context) {
 
 		switch msg.Type {
 		case "auth":
+			// trường hợp 1: thêm 1 connect hoàn toàn mới
 			var auth models.AuthPayload
 			json.Unmarshal(msg.Data, &auth)
 			claims, err := utils.JWT.DecodeAccessToken(auth.AccessToken)
 			if err != nil {
-				c.sendWSError(conn, "Unauthorized")
+				utils.SenderInstance.SendWSError(conn, "Unauthorized")
 				conn.Close()
 				return
 			}
 			userID := claims.Subject
 			client.UserID = userID
 			client.IsAuthenticated = true
+			client.AccessTokenExp = claims.ExpiresAt.Time
 			WsManager.Register(client)
 			c.Service.SaveSession(ctx, client.SessionID, client.ConnID, claims)
-			c.sendWSResponse(conn, "Authentication Successful!")
+			utils.SenderInstance.SendWSResponse(conn, "Authentication Successful!")
+			// trường hợp 2 là cập nhật token mới cho 1 connect cũ để giữ kết nối đó -> cập nhật lại clientsSorted
 
 		case "chat":
 			if !client.IsAuthenticated {
-				c.sendWSError(conn, "Unauthorized: Please authenticate first")
+				utils.SenderInstance.SendWSError(conn, "Unauthorized: Please authenticate first")
 				continue
 			}
 			var chat models.ChatPayload
 			if err := json.Unmarshal(msg.Data, &chat); err != nil {
-				c.sendWSError(conn, "Payload không hợp lệ")
+				utils.SenderInstance.SendWSError(conn, "Payload không hợp lệ")
 				continue
 			}
 			log.Println("\nfromUserID:" + client.UserID + "\ntoUserID:" + chat.ToUserID + "\nmessage:" + chat.Message)
-			conn := WsManager.GetConn(client.UserID)
-			if conn == nil {
-				log.Println("fromUserID, toUserID, message: ", chat.ToUserID, client.UserID, chat.Message)
-				c.sendWSError(conn.Conn, "Unauthorized")
-				return
-			}
+			// conn := WsManager.GetConn(client.UserID)
+			// if conn == nil {
+			// 	log.Println("fromUserID, toUserID, message: ", chat.ToUserID, client.UserID, chat.Message)
+			// 	//nếu không có connect
+			// 	utils.SenderInstance.SendWSError(client.Conn, "Unauthorized")
+			// 	return
+			// }
 
 			c.Service.SendToUser(chat.ToUserID, client.UserID, chat.Message)
-
+		case "refresh":
+			var auth models.AuthPayload
+			json.Unmarshal(msg.Data, &auth)
+			claims, err := utils.JWT.DecodeAccessToken(auth.AccessToken)
+			if err != nil {
+				utils.SenderInstance.SendWSError(conn, "Token mới không hợp lệ")
+				continue
+			}
+			client.AccessTokenExp = claims.ExpiresAt.Time
+			WsManager.UpdateSorted(client) // Cập nhật vị trí mới trong sorted list
+			utils.SenderInstance.SendWSResponse(conn, "Token updated")
 		default:
-			c.sendWSError(conn, "Lệnh không hợp lệ")
+			utils.SenderInstance.SendWSError(conn, "Lệnh không hợp lệ")
 		}
 	}
-}
-
-func (c *WSController) sendWSError(conn *websocket.Conn, messageError string) {
-	errData, _ := json.Marshal(models.ErrorMessage{Message: messageError})
-	conn.WriteJSON(models.WSMessage{
-		Type: "error",
-		Data: errData,
-	})
-}
-
-func (c *WSController) sendWSResponse(conn *websocket.Conn, message string) {
-	messageData, _ := json.Marshal(models.ErrorMessage{Message: message})
-	conn.WriteJSON(models.WSMessage{
-		Type: "response",
-		Data: messageData,
-	})
 }
