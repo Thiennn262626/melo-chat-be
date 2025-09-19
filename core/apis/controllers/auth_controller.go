@@ -14,6 +14,10 @@ type AuthController struct {
 	Service *services.AuthService
 }
 
+func NewAuthController(service *services.AuthService) *AuthController {
+	return &AuthController{Service: service}
+}
+
 func (ac *AuthController) RegisterHandler(ctx *gin.Context) {
 	var req services.RegisterRequest
 	err := json.NewDecoder(ctx.Request.Body).Decode(&req)
@@ -112,7 +116,8 @@ func (ac *AuthController) ListSessionsHandler(ctx *gin.Context) {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"errors": "email trong context không phải kiểu string"})
 		return
 	}
-	sessions, err := ac.Service.Repo.GetUserSessions(ctx, user_id)
+	sessions, err := ac.Service.GetUserSessions(ctx, user_id)
+
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -135,7 +140,7 @@ func (ac *AuthController) LogoutSessionHandler(ctx *gin.Context) {
 
 	jti := ctx.Param("jti")
 
-	err := ac.Service.Repo.RevokeSession(ctx, user_id, jti)
+	err := ac.Service.RevokeSession(ctx, user_id, jti)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

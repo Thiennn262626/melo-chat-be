@@ -11,6 +11,10 @@ type UserController struct {
 	Service *services.UserService
 }
 
+func NewUserController(service *services.UserService) *UserController {
+	return &UserController{Service: service}
+}
+
 func (uc *UserController) GetMyProfileHandler(ctx *gin.Context) {
 	userIdRaw, exists := ctx.Get("user_id")
 	if !exists {

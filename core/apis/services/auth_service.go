@@ -3,23 +3,41 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"melo-chat-be/core/apis/repositories"
 	"melo-chat-be/core/entities"
 	"melo-chat-be/core/models"
 	"melo-chat-be/core/utils"
+	"time"
 )
 
 type AuthService struct {
-	Repo *repositories.AuthRepository
+	Repo  *repositories.AuthRepository
+	Redis *utils.R
+}
+
+func NewAuthService(repo *repositories.AuthRepository, redis *utils.R) *AuthService {
+	return &AuthService{Repo: repo, Redis: redis}
 }
 
 type RegisterRequest struct {
-	Email    string
-	Password string
-	Username string
-	DOB      string
-	Gender   string
+	Email    string  `json:"email" binding:"required,email"`
+	Password string  `json:"password" binding:"required,min=8,max=72"`
+	Username string  `json:"username" binding:"required,alphanumunicode,min=3,max=32"`
+	DOB      *string `json:"dob" binding:"omitempty,datetime=2006-01-02"`
+	Gender   string  `json:"gender" binding:"omitempty,oneof=male female transgender cisgender"`
+}
+
+func (r RegisterRequest) DOBTime() (*time.Time, error) {
+	if r.DOB == nil || *r.DOB == "" {
+		return nil, nil
+	}
+	t, err := time.Parse("2006-01-02", *r.DOB) // UTC
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
 }
 
 type LoginRequest struct {
@@ -36,13 +54,16 @@ func (s *AuthService) Register(ctx context.Context, req RegisterRequest) (*entit
 	if err != nil {
 		return nil, err
 	}
-
+	dob, err := req.DOBTime()
+	if err != nil {
+		return nil, err
+	}
 	user := &models.UserModel{
 		Username:     req.Username,
 		Email:        req.Email,
 		PasswordHash: hashed,
-		Gender:       req.Gender,
-		DOB:          req.DOB,
+		Gender:       models.Gender(req.Gender),
+		DOB:          dob,
 		Bio:          "Chưa cập nhật",
 		AvatarURL:    "",
 		Status:       "offline",
@@ -62,6 +83,14 @@ func (s *AuthService) Register(ctx context.Context, req RegisterRequest) (*entit
 	}, nil
 }
 
+type SessionInfo struct {
+	JTI       string    `json:"jti"`
+	UserAgent string    `json:"user_agent"`
+	IP        string    `json:"ip"`
+	IssuedAt  time.Time `json:"issued_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
 func (s *AuthService) Login(ctx context.Context, req LoginRequest) (*string, *string, error) {
 	account_info, err := s.Repo.FindAccountByEmail(ctx, req.Email)
 	if err != nil {
@@ -72,11 +101,11 @@ func (s *AuthService) Login(ctx context.Context, req LoginRequest) (*string, *st
 		return nil, nil, err
 	}
 
-	token, err := utils.JWT.GenerateAccessToken(account_info.ID)
+	token, err := utils.JWT.GenerateAccessToken(account_info.ID.Hex())
 	if err != nil {
 		return nil, nil, err
 	}
-	refresh_token, err := utils.JWT.GenerateRefreshToken(account_info.ID)
+	refresh_token, err := utils.JWT.GenerateRefreshToken(account_info.ID.Hex())
 	if err != nil {
 		return nil, nil, err
 	}
@@ -85,12 +114,61 @@ func (s *AuthService) Login(ctx context.Context, req LoginRequest) (*string, *st
 	if err != nil {
 		return nil, nil, err
 	}
-
-	err = s.Repo.SaveSession(ctx, claims.Subject, claims.ID, "macbook", "192.168.1.16", claims.ExpiresAt.Time)
+	err = s.SaveSession(ctx, claims.Subject, claims.ID, "macbook", "192.168.1.16", claims.ExpiresAt.Time)
 
 	if err != nil {
 		log.Println(err)
 		return nil, nil, err
 	}
 	return &token, &refresh_token, nil
+}
+
+func (s *AuthService) GetUserSessions(ctx context.Context, userID string) ([]SessionInfo, error) {
+	pattern := fmt.Sprintf("session:%s:*", userID)
+	keys, err := s.Redis.Keys(ctx, pattern)
+	if err != nil {
+		return nil, err
+	}
+	var sessions []SessionInfo
+	for _, key := range keys {
+		var si SessionInfo
+		err := s.Redis.GetJSON(ctx, key, &si)
+		if err == nil {
+			sessions = append(sessions, si)
+		}
+	}
+	return sessions, nil
+}
+func (s *AuthService) SaveSession(ctx context.Context, userID, jti, userAgent, ip string, exp time.Time) error {
+	session := SessionInfo{
+		JTI:       jti,
+		UserAgent: userAgent,
+		IP:        ip,
+		IssuedAt:  time.Now(),
+		ExpiresAt: exp,
+	}
+
+	key := fmt.Sprintf("session:%s:%s", userID, jti)
+	ttl := time.Until(exp)
+	return s.Redis.SetJSON(ctx, key, session, ttl) // custom helper lưu JSON
+}
+
+func (s *AuthService) RevokeSession(ctx context.Context, userID, jti string) error {
+	key := fmt.Sprintf("session:%s:%s", userID, jti)
+
+	// Get session info để tính TTL còn lại
+	var session SessionInfo
+	if err := s.Redis.GetJSON(ctx, key, &session); err != nil {
+		return err
+	}
+	ttl := time.Until(session.ExpiresAt)
+
+	// Thêm vào blacklist
+	blacklistKey := fmt.Sprintf("blacklist:%s", jti)
+	if err := s.Redis.Set(ctx, blacklistKey, "revoked", ttl); err != nil {
+		return err
+	}
+
+	// Xóa khỏi danh sách session
+	return s.Redis.Del(ctx, key)
 }

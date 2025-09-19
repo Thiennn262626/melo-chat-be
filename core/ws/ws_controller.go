@@ -3,6 +3,7 @@ package ws
 import (
 	"encoding/json"
 	"log"
+	"melo-chat-be/core/apis/services"
 	"melo-chat-be/core/utils"
 	"melo-chat-be/core/ws/models"
 	"net/http"
@@ -19,7 +20,11 @@ var upgrader = websocket.Upgrader{
 }
 
 type WSController struct {
-	Service *WSService
+	Service *services.WSService
+}
+
+func NewWSController(service *services.WSService) *WSController {
+	return &WSController{Service: service}
 }
 
 func (c *WSController) WebSocketHandler(ctx *gin.Context) {
@@ -51,7 +56,7 @@ func (c *WSController) WebSocketHandler(ctx *gin.Context) {
 		case "auth":
 			// trường hợp 1: thêm 1 connect hoàn toàn mới
 			var auth models.AuthPayload
-			json.Unmarshal(msg.Data, &auth)
+			json.Unmarshal(msg.Payload, &auth)
 			claims, err := utils.JWT.DecodeAccessToken(auth.AccessToken)
 			if err != nil {
 				utils.SenderInstance.SendWSError(conn, "Unauthorized")
@@ -64,7 +69,7 @@ func (c *WSController) WebSocketHandler(ctx *gin.Context) {
 			client.AccessTokenExp = claims.ExpiresAt.Time
 			WsManager.Register(client)
 			c.Service.SaveSession(ctx, client.SessionID, client.ConnID, claims)
-			utils.SenderInstance.SendWSResponse(conn, "Authentication Successful!")
+			utils.SenderInstance.SendWSResponse(conn, "auth_ok", "Authentication Successful!")
 			// trường hợp 2 là cập nhật token mới cho 1 connect cũ để giữ kết nối đó -> cập nhật lại clientsSorted
 
 		case "chat":
@@ -73,7 +78,7 @@ func (c *WSController) WebSocketHandler(ctx *gin.Context) {
 				continue
 			}
 			var chat models.ChatPayload
-			if err := json.Unmarshal(msg.Data, &chat); err != nil {
+			if err := json.Unmarshal(msg.Payload, &chat); err != nil {
 				utils.SenderInstance.SendWSError(conn, "Payload không hợp lệ")
 				continue
 			}
@@ -89,15 +94,15 @@ func (c *WSController) WebSocketHandler(ctx *gin.Context) {
 			c.Service.SendToUser(chat.ToUserID, client.UserID, chat.Message)
 		case "refresh":
 			var auth models.AuthPayload
-			json.Unmarshal(msg.Data, &auth)
+			json.Unmarshal(msg.Payload, &auth)
 			claims, err := utils.JWT.DecodeAccessToken(auth.AccessToken)
 			if err != nil {
 				utils.SenderInstance.SendWSError(conn, "Token mới không hợp lệ")
 				continue
 			}
 			client.AccessTokenExp = claims.ExpiresAt.Time
-			WsManager.UpdateSorted(client) // Cập nhật vị trí mới trong sorted list
-			utils.SenderInstance.SendWSResponse(conn, "Token updated")
+			// WsManager.UpdateSorted(client) // Cập nhật vị trí mới trong sorted list
+			utils.SenderInstance.SendWSResponse(conn, "refresh_ok", "Token updated")
 		default:
 			utils.SenderInstance.SendWSError(conn, "Lệnh không hợp lệ")
 		}

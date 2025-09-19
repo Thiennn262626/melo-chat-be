@@ -6,7 +6,6 @@ import (
 	"melo-chat-be/core/entities"
 	mappers "melo-chat-be/core/mappings"
 	"melo-chat-be/core/models"
-	"melo-chat-be/core/utils"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -15,11 +14,10 @@ import (
 
 type UserRepository struct {
 	Collection *mongo.Collection
-	Redis      *utils.R
 }
 
-func NewUserRepository(db *mongo.Database, redis *utils.R) *UserRepository {
-	return &UserRepository{Collection: db.Collection("users"), Redis: redis}
+func NewUserRepository(db *mongo.Database) *UserRepository {
+	return &UserRepository{Collection: db.Collection("users")}
 }
 
 func (r *UserRepository) GetMyProfileByID(ctx context.Context, userID string) (*entities.User, error) {

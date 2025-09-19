@@ -3,8 +3,8 @@ package models
 import "encoding/json"
 
 type WSMessage struct {
-	Type string          `json:"type"` // "auth", "chat", "refresh_token", ...
-	Data json.RawMessage `json:"data"`
+	Type    string          `json:"type"` // "auth", "chat", "refresh_token", ...
+	Payload json.RawMessage `json:"payload"`
 }
 
 type AuthPayload struct {
