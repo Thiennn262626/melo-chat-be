@@ -8,7 +8,7 @@ import (
 func UserModelToEntity(m *models.UserModel) *entities.User {
 	return &entities.User{
 		ID:        m.ID.Hex(),
-		Username:  m.Username,
+		Name:      m.Username,
 		Email:     m.Email,
 		Avatar:    m.AvatarURL,
 		Gender:    m.Gender,

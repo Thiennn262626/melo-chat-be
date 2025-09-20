@@ -4,7 +4,7 @@ import "melo-chat-be/core/models"
 
 type User struct {
 	ID        string        `json:"id"`
-	Username  string        `json:"username"`
+	Name      string        `json:"name"`
 	Email     string        `json:"email"`
 	Avatar    string        `json:"avatar_url"`
 	Gender    models.Gender `json:"gender"`

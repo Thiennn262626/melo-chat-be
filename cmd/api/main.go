@@ -2,10 +2,9 @@ package main
 
 import (
 	"melo-chat-be/config"
+	"melo-chat-be/core/apis"
 	"melo-chat-be/core/apis/routes"
 	"melo-chat-be/core/dependencies"
-
-	"github.com/gin-gonic/gin"
 )
 
 func main() {
@@ -17,12 +16,12 @@ func main() {
 	config.InitRedis()
 
 	container := dependencies.InitContainer()
-	router := gin.Default()
-	routes.SetupRoutes(router, container)
+	engine := apis.Setup()
+	routes.SetupRoutes(engine, container)
 
 	// ws.WsManager.StartTokenMonitor()
 
 	port := config.GetPort()
-	router.Run(":" + port)
+	engine.Run(":" + port)
 
 }

@@ -75,11 +75,11 @@ func (s *AuthService) Register(ctx context.Context, req RegisterRequest) (*entit
 	}
 
 	return &entities.User{
-		Username: user.Username,
-		Email:    user.Email,
-		Gender:   user.Gender,
-		Bio:      user.Bio,
-		Avatar:   user.AvatarURL,
+		Name:   user.Username,
+		Email:  user.Email,
+		Gender: user.Gender,
+		Bio:    user.Bio,
+		Avatar: user.AvatarURL,
 	}, nil
 }
 
