@@ -48,7 +48,8 @@ func AuthMiddleware(container *dependencies.Container) gin.HandlerFunc {
 			return
 		}
 		// Gán thông tin user vào context
-		c.Set("user_id", account_info.ID)
+		c.Set("user_id", account_info.ID.Hex())
+		log.Println("AuthMiddleware - account_info.ID.Hex(): ", account_info.ID.Hex())
 
 		c.Next()
 	}

@@ -15,25 +15,45 @@ type Container struct {
 	WSController   *ws.WSController
 }
 
+// db *mongo.Database, rdb *redis.Client
 func InitContainer() *Container {
-	mongo := config.MongoDatabase
-	redis := utils.RedisService
+	db := config.MongoDatabase
+	rdb := utils.RedisService
+	// repos
+	userRepo := repositories.NewUserRepository(db)
+	authRepo := repositories.NewAuthRepository(db)
+	chatRepo := repositories.NewChatRepository(db)
+	// uow := repositories.NewUoW(db.Client())
 
-	authRepo := repositories.NewAuthRepository(mongo, redis)
-	authService := &services.AuthService{Repo: authRepo}
-	authController := &controllers.AuthController{Service: authService}
+	// services (dùng interface)
+	authSvc := services.NewAuthService(authRepo, rdb) // implements domain/auth.AuthService
+	userSvc := services.NewUserService(userRepo, rdb) // implements domain/user.UserService
+	wsSvc := services.NewWSService(chatRepo, rdb)     // pub/sub/presence nếu cần
 
-	userRepo := repositories.NewUserRepository(mongo, redis)
-	userService := &services.UserService{Repo: userRepo}
-	userController := &controllers.UserController{Service: userService}
+	// controllers
+	authCtrl := controllers.NewAuthController(authSvc)
+	userCtrl := controllers.NewUserController(userSvc)
+	wsCtrl := ws.NewWSController(wsSvc)
 
-	wsRepo := ws.NewWSRepository(mongo, redis)
-	wsService := &ws.WSService{Repo: wsRepo}
-	wsController := &ws.WSController{Service: wsService}
+	return &Container{AuthController: authCtrl, UserController: userCtrl, WSController: wsCtrl}
+	// mongo := config.MongoDatabase
+	// redis := utils.RedisService
 
-	return &Container{
-		AuthController: authController,
-		UserController: userController,
-		WSController:   wsController,
-	}
+	// authRepo := repositories.NewAuthRepository(mongo)
+	// authService := &services.AuthService{Repo: authRepo, Redis: redis}
+	// authController := &controllers.AuthController{Service: authService}
+
+	// userRepo := repositories.NewUserRepository(mongo)
+	// userService := &services.UserService{Repo: userRepo, Redis: redis}
+	// userController := &controllers.UserController{Service: userService}
+
+	// wsRepo := ws.NewWSRepository(mongo)
+	// wsService := &ws.WSService{Repo: wsRepo}
+	// wsController := &ws.WSController{Service: wsService}
+
+	// return &Container{
+	// 	AuthController: authController,
+	// 	UserController: userController,
+	// 	WSController:   wsController,
+	// }
 }
