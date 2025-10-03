@@ -40,11 +40,6 @@ func (r RegisterRequest) DOBTime() (*time.Time, error) {
 	return &t, nil
 }
 
-type LoginRequest struct {
-	Email    string
-	Password string
-}
-
 func (s *AuthService) Register(ctx context.Context, req RegisterRequest) (*entities.User, error) {
 	exists, _ := s.Repo.FindByEmail(ctx, req.Email)
 	if exists != nil {
@@ -91,36 +86,36 @@ type SessionInfo struct {
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
-func (s *AuthService) Login(ctx context.Context, req LoginRequest) (*string, *string, error) {
+func (s *AuthService) Login(ctx context.Context, req entities.LoginRequest) (string, string, error) {
 	account_info, err := s.Repo.FindAccountByEmail(ctx, req.Email)
 	if err != nil {
-		return nil, nil, err
+		return "", "", err
 	}
 
 	if !utils.CheckPasswordHash(req.Password, account_info.PasswordHash) {
-		return nil, nil, err
+		return "", "", err
 	}
 
 	token, err := utils.JWT.GenerateAccessToken(account_info.ID.Hex())
 	if err != nil {
-		return nil, nil, err
+		return "", "", err
 	}
 	refresh_token, err := utils.JWT.GenerateRefreshToken(account_info.ID.Hex())
 	if err != nil {
-		return nil, nil, err
+		return "", "", err
 	}
 	//save session refresh token
 	claims, err := utils.JWT.DecodeRefreshToken(refresh_token)
 	if err != nil {
-		return nil, nil, err
+		return "", "", err
 	}
 	err = s.SaveSession(ctx, claims.Subject, claims.ID, "macbook", "192.168.1.16", claims.ExpiresAt.Time)
 
 	if err != nil {
 		log.Println(err)
-		return nil, nil, err
+		return "", "", err
 	}
-	return &token, &refresh_token, nil
+	return token, refresh_token, nil
 }
 
 func (s *AuthService) GetUserSessions(ctx context.Context, userID string) ([]SessionInfo, error) {

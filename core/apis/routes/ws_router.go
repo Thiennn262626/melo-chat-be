@@ -7,9 +7,9 @@ import (
 )
 
 func WebSocketRouter(router *gin.RouterGroup, container *dependencies.Container) {
-	userCtr := container.WSController
+	wsCtr := container.WSController
 
 	{
-		router.GET("/", userCtr.WebSocketHandler)
+		router.GET("/", wsCtr.Handle)
 	}
 }

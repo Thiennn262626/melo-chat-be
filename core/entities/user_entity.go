@@ -13,3 +13,10 @@ type User struct {
 	Status    string        `json:"status"`
 	LastLogin string        `json:"last_login"`
 }
+
+// Dùng trong list participants, sender...
+type UserBrief struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Avatar string `json:"avatar_url"`
+}

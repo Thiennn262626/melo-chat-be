@@ -1,0 +1,15 @@
+
+1. Cấp phát seq (atomic) trên Room.seq 
+ - Dùng trường seq ngay trong rooms
+    + findOneAndUpdate({_id: roomId}, {$inc: {seq: 1}}, {returnDocument: After})
+    + Lấy seq mới trả về → dùng cho message.
+
+2. insertOne(messages) (gắn seq, createdAt theo server).
+
+3. update rooms.lastMessage (snippet cắt 50–100 ký tự; file → “[file]”).
+
+4. Tăng unread cho mọi thành viên khác trong memberships:
+-   inc unread by 1
+-   (tuỳ) nếu user đang ở room và socket online, không tăng (tuỳ trường hợp), nhưng để đơn giản cứ tăng—khi user “đọc” sẽ reset.
+
+5. Broadcast chat:receive.

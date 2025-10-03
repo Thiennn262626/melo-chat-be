@@ -2,6 +2,8 @@ package controllers
 
 import (
 	"melo-chat-be/core/apis/services"
+	"melo-chat-be/core/entities"
+	"melo-chat-be/core/utils"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -18,21 +20,24 @@ func NewUserController(service *services.UserService) *UserController {
 func (uc *UserController) GetMyProfileHandler(ctx *gin.Context) {
 	userIdRaw, exists := ctx.Get("user_id")
 	if !exists {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"errors": "không thể lấy email từ context"})
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_INTERNAL, "không thể lấy email từ context", "không thể lấy email từ context")
+		ctx.JSON(http.StatusInternalServerError, resp)
 		return
 	}
 
 	user_id, ok := userIdRaw.(string)
 	if !ok {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"errors": "email trong context không phải kiểu string"})
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_INTERNAL, "email trong context không phải kiểu string", "email trong context không phải kiểu string")
+		ctx.JSON(http.StatusInternalServerError, resp)
 		return
 	}
 
 	user_profile, err := uc.Service.GetMyProfile(ctx, user_id)
 	if err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_BAD_REQUEST, err.Error(), "")
+		ctx.JSON(http.StatusBadRequest, resp)
 		return
 	}
-
-	ctx.JSON(http.StatusOK, user_profile)
+	resp := utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, user_profile)
+	ctx.JSON(http.StatusOK, resp)
 }
