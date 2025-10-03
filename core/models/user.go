@@ -6,12 +6,6 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
-// type User struct {
-// 	ID       primitive.ObjectID `bson:"_id,omitempty" json:"id,omitempty"`
-// 	Username string             `bson:"username" json:"username" binding:"required"`
-// 	Password string             `bson:"password" json:"password,omitempty"`
-// }
-
 type Gender string
 
 const (
@@ -34,3 +28,6 @@ type UserModel struct {
 	LastLogin    time.Time          `bson:"lastLogin,omitempty"`
 	CreatedAt    time.Time          `bson:"createdAt"`
 }
+
+// Index gợi ý:
+// users: { email: 1 } unique, { username: 1 }

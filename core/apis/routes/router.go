@@ -21,11 +21,14 @@ func SetupRoutes(router *gin.Engine, container *dependencies.Container) {
 		{
 			// user
 			UserRouter(protected, container)
+			RoomRouter(protected, container)
 		}
 	}
 
 	// websocket
 	ws := router.Group("/ws")
+	container.WSController.Run()
+	// ws.Use(middlewares.AuthMiddleware(container))
 	{
 		WebSocketRouter(ws, container)
 	}

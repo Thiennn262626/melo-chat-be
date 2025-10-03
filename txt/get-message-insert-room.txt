@@ -1,0 +1,6 @@
+lấy danh sách các cuộc trò chuyện gần nhất của tôi(lấy tất cả các room mà tôi đang tham gia)
+
+call API GET - conversations/:id nếu không có room thì
+-> call API POST conversation để tạo room cho cuộc trò chuyện (type dm)
+
+tạo nhóm chat chung -> call API POST conversation để tạo room cho cuộc trò chuyện (type group)

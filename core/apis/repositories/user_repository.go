@@ -3,8 +3,6 @@ package repositories
 import (
 	"context"
 	"fmt"
-	"melo-chat-be/core/entities"
-	mappers "melo-chat-be/core/mappings"
 	"melo-chat-be/core/models"
 
 	"go.mongodb.org/mongo-driver/bson"
@@ -13,23 +11,23 @@ import (
 )
 
 type UserRepository struct {
-	Collection *mongo.Collection
+	db *mongo.Database
 }
 
 func NewUserRepository(db *mongo.Database) *UserRepository {
-	return &UserRepository{Collection: db.Collection("users")}
+	return &UserRepository{db: db}
 }
 
-func (r *UserRepository) GetMyProfileByID(ctx context.Context, userID string) (*entities.User, error) {
+func (r *UserRepository) GetMyProfileByID(ctx context.Context, userID string) (*models.UserModel, error) {
 	objectID, err := primitive.ObjectIDFromHex(userID)
 	if err != nil {
 		return nil, fmt.Errorf("ID không hợp lệ: %v", err)
 	}
 
 	var user models.UserModel
-	err = r.Collection.FindOne(ctx, bson.M{"_id": objectID}).Decode(&user)
+	err = r.db.Collection("users").FindOne(ctx, bson.M{"_id": objectID}).Decode(&user)
 	if err != nil {
 		return nil, err
 	}
-	return mappers.UserModelToEntity(&user), nil
+	return &user, nil
 }

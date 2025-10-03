@@ -4,6 +4,7 @@ import (
 	"context"
 	"melo-chat-be/core/apis/repositories"
 	"melo-chat-be/core/entities"
+	mappers "melo-chat-be/core/mappings"
 	"melo-chat-be/core/utils"
 )
 
@@ -20,5 +21,6 @@ func (s *UserService) GetMyProfile(ctx context.Context, userID string) (*entitie
 	if err != nil {
 		return nil, err
 	}
-	return user, nil
+
+	return mappers.UserModelToEntity(user), nil
 }

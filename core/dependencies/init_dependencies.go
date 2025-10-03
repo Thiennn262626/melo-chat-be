@@ -12,6 +12,7 @@ import (
 type Container struct {
 	AuthController *controllers.AuthController
 	UserController *controllers.UserController
+	RoomController *controllers.RoomController
 	WSController   *ws.WSController
 }
 
@@ -19,41 +20,28 @@ type Container struct {
 func InitContainer() *Container {
 	db := config.MongoDatabase
 	rdb := utils.RedisService
-	// repos
+	// userCtrl
 	userRepo := repositories.NewUserRepository(db)
-	authRepo := repositories.NewAuthRepository(db)
-	chatRepo := repositories.NewChatRepository(db)
-	// uow := repositories.NewUoW(db.Client())
-
-	// services (dùng interface)
-	authSvc := services.NewAuthService(authRepo, rdb) // implements domain/auth.AuthService
-	userSvc := services.NewUserService(userRepo, rdb) // implements domain/user.UserService
-	wsSvc := services.NewWSService(chatRepo, rdb)     // pub/sub/presence nếu cần
-
-	// controllers
-	authCtrl := controllers.NewAuthController(authSvc)
+	userSvc := services.NewUserService(userRepo, rdb)
 	userCtrl := controllers.NewUserController(userSvc)
+
+	// authCtrl
+	authRepo := repositories.NewAuthRepository(db)
+	authSvc := services.NewAuthService(authRepo, rdb)
+	authCtrl := controllers.NewAuthController(authSvc)
+
+	chatRepo := repositories.NewChatRepository(db)
+	wsSvc := services.NewWSService(chatRepo, rdb)
 	wsCtrl := ws.NewWSController(wsSvc)
 
-	return &Container{AuthController: authCtrl, UserController: userCtrl, WSController: wsCtrl}
-	// mongo := config.MongoDatabase
-	// redis := utils.RedisService
+	// userCtrl
+	// roomRepo := repositories.NewRoomRepository(db)
+	roomSvc := services.NewRoomService(chatRepo, rdb)
+	roomCtrl := controllers.NewRoomController(roomSvc)
 
-	// authRepo := repositories.NewAuthRepository(mongo)
-	// authService := &services.AuthService{Repo: authRepo, Redis: redis}
-	// authController := &controllers.AuthController{Service: authService}
-
-	// userRepo := repositories.NewUserRepository(mongo)
-	// userService := &services.UserService{Repo: userRepo, Redis: redis}
-	// userController := &controllers.UserController{Service: userService}
-
-	// wsRepo := ws.NewWSRepository(mongo)
-	// wsService := &ws.WSService{Repo: wsRepo}
-	// wsController := &ws.WSController{Service: wsService}
-
-	// return &Container{
-	// 	AuthController: authController,
-	// 	UserController: userController,
-	// 	WSController:   wsController,
-	// }
+	return &Container{
+		AuthController: authCtrl,
+		UserController: userCtrl,
+		WSController:   wsCtrl,
+		RoomController: roomCtrl}
 }
