@@ -11,8 +11,8 @@ func RoomRouter(router *gin.RouterGroup, container *dependencies.Container) {
 	room := router.Group("/rooms")
 	{
 		room.GET("/exist", roomCtr.CheckDMExistHandler)
-		// room.POST("/", roomCtr.CreateRoomHandler)
-		// room.GET("/", roomCtr.ListMyRoomsHandler)
+		room.POST("/", roomCtr.CreateRoomHandler) // creat room
+		room.GET("/", roomCtr.ListMyRoomsHandler)
 		// room.GET("/:id/messages", roomCtr.ListMessagesHandler) //?before_seq=12345&limit=30
 	}
 }

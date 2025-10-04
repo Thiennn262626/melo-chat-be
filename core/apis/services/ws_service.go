@@ -178,66 +178,6 @@ func (s *WSService) LoadRecentMessages(ctx context.Context, conversationID strin
 	sort.Slice(out, func(i, j int) bool { return out[i].Seq < out[j].Seq })
 	return out, nil
 }
-func (s *WSService) CreateRoom(ctx context.Context, r entities.CreateRoomRequest) (entities.RoomSummary, error) {
-	var out entities.RoomSummary
-
-	if r.Type != entities.RoomDM && r.Type != entities.RoomGroup {
-		return out, errors.New("invalid room type")
-	}
-	if len(r.ParticipantIDs) < 2 {
-		return out, errors.New("at least 2 participants")
-	}
-
-	// 1) Parse participant IDs
-	pids := make([]primitive.ObjectID, 0, len(r.ParticipantIDs))
-	for _, pid := range r.ParticipantIDs {
-		oidv, err := helpers.Oid(pid)
-		if err != nil {
-			return out, err
-		}
-		pids = append(pids, oidv)
-	}
-
-	// 2) Nếu DM: check tồn tại theo dmKey
-	var dmKey string
-	if r.Type == entities.RoomDM {
-		if len(pids) != 2 {
-			return out, errors.New("dm requires exactly 2 participants")
-		}
-		dmKey = helpers.DMKeyOf(pids[0], pids[1])
-		if exist, _ := (*s.Repo).FindDMRoomByKey(ctx, dmKey); exist != nil {
-			// Map ra RoomSummary từ room có sẵn
-			users, _ := (*s.Repo).FindUsersByIDs(ctx, pids)
-			out = mapRoomSummaryFromModel(exist, users, 0) // Unread sẽ set từ Membership trong controller/UC
-			return out, nil
-		}
-	}
-
-	// 3) Tạo room mới
-	nowT := helpers.Now()
-	room := &models.RoomModel{
-		Type:         models.RoomType(r.Type),
-		Name:         r.Name,
-		Participants: pids,
-		DMKey:        dmKey,
-		Seq:          0,
-		UpdatedAt:    nowT,
-		CreatedAt:    nowT,
-	}
-	created, err := (*s.Repo).CreateRoom(ctx, room)
-	if err != nil {
-		return out, err
-	}
-
-	// 4) Tạo memberships cho các participant (Unread=0, LastReadSeq=0)
-	// TODO: nếu repo bạn quản membership riêng, tạo tại đây
-	// _ = (*s.Repo).InitMemberships(ctx, created.ID, pids)
-
-	// 5) Map sang DTO
-	users, _ := (*s.Repo).FindUsersByIDs(ctx, pids)
-	out = mapRoomSummaryFromModel(created, users, 0)
-	return out, nil
-}
 
 // map helper (tương tự phần entities mapper bạn có)
 func mapRoomSummaryFromModel(r *models.RoomModel, participants []models.UserModel, unread int64) entities.RoomSummary {

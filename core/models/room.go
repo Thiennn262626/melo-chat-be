@@ -24,11 +24,12 @@ type LastMessageModel struct {
 
 type RoomModel struct {
 	ID           primitive.ObjectID   `bson:"_id,omitempty"`
-	Type         RoomType             `bson:"type"`            // dm/group
-	Name         string               `bson:"name,omitempty"`  // group
-	Participants []primitive.ObjectID `bson:"participants"`    // DM: đúng 2 user
-	DMKey        string               `bson:"dmKey,omitempty"` // "uidA|uidB" (chỉ DM)
-	Seq          int64                `bson:"seq"`             // seq lớn nhất đã cấp phát
+	Type         RoomType             `bson:"type"`                // dm/group
+	Name         string               `bson:"name,omitempty"`      // group
+	AvatarURL    string               `bson:"avatarUrl,omitempty"` // group
+	Participants []primitive.ObjectID `bson:"participants"`        // DM: đúng 2 user
+	DMKey        string               `bson:"dmKey,omitempty"`     // "uidA|uidB" (chỉ DM)
+	Seq          int64                `bson:"seq"`                 // seq lớn nhất đã cấp phát
 	LastMessage  *LastMessageModel    `bson:"lastMessage,omitempty"`
 	UpdatedAt    time.Time            `bson:"updatedAt"`
 	CreatedAt    time.Time            `bson:"createdAt"`

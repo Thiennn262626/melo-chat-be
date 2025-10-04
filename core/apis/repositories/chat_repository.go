@@ -3,6 +3,7 @@ package repositories
 import (
 	"context"
 	"errors"
+	"melo-chat-be/core/helpers"
 	"melo-chat-be/core/models"
 	"time"
 
@@ -63,6 +64,39 @@ func (r *ChatRepository) CreateRoom(ctx context.Context, room *models.RoomModel)
 	}
 	room.ID = res.InsertedID.(primitive.ObjectID)
 	return room, nil
+}
+
+func (r *ChatRepository) InitMemberships(ctx context.Context, roomID primitive.ObjectID, pids []primitive.ObjectID) (int, error) {
+	now := helpers.Now()
+
+	// length = 0, capacity = len(pids)
+	members := make([]interface{}, 0, len(pids))
+	for _, id := range pids {
+		members = append(members, &models.MembershipModel{
+			RoomID:      roomID,
+			UserID:      id,
+			LastReadSeq: 0,
+			LastReadAt:  now,
+			Unread:      0,
+			JoinedAt:    now,
+		})
+	}
+
+	opts := options.InsertMany().SetOrdered(false) // không dừng ở doc lỗi (nếu có)
+	res, err := r.memberships().InsertMany(ctx, members, opts)
+	if err != nil {
+		// nếu bạn đã set unique index (roomId,userId) unique,
+		// có thể gặp duplicate key nếu gọi lại lần 2. Tùy ý: bỏ qua duplicate.
+		// if we want to ignore dup:
+		// if we detect writeException with code 11000, vẫn có thể tính số inserted IDs.
+		var we mongo.WriteException
+		if errors.As(err, &we) {
+			// đếm tạm số insert thành công
+			return len(res.InsertedIDs), nil
+		}
+		return 0, err
+	}
+	return len(res.InsertedIDs), nil
 }
 
 // Tăng seq (atomic) và trả về seq mới
@@ -157,8 +191,8 @@ func (r *ChatRepository) LoadRecentMessagesBySeqDesc(ctx context.Context, roomID
 		limit = 50
 	}
 	opts := options.Find().
-		SetLimit(int64(limit)).
-		SetSort(bson.D{{Key: "seq", Value: -1}})
+		SetSort(bson.D{{Key: "seq", Value: -1}}).
+		SetLimit(int64(limit))
 
 	cur, err := r.messages().Find(ctx, bson.M{"roomId": roomID}, opts)
 	if err != nil {
@@ -172,6 +206,7 @@ func (r *ChatRepository) LoadRecentMessagesBySeqDesc(ctx context.Context, roomID
 	}
 	return out, nil
 }
+
 func (r *ChatRepository) FindUsersByIDs(ctx context.Context, ids []primitive.ObjectID) ([]models.UserModel, error) {
 	if len(ids) == 0 {
 		return []models.UserModel{}, nil
@@ -189,43 +224,43 @@ func (r *ChatRepository) FindUsersByIDs(ctx context.Context, ids []primitive.Obj
 	return out, nil
 }
 
-func (r *ChatRepository) EnsureIndexes(ctx context.Context) error {
-	// rooms
-	_, err := r.rooms().Indexes().CreateMany(ctx, []mongo.IndexModel{
-		{Keys: bson.D{{Key: "type", Value: 1}, {Key: "dmKey", Value: 1}}, Options: options.Index().SetUnique(true)}, // unique cho DM
-		{Keys: bson.D{{Key: "updatedAt", Value: -1}}},
-		{Keys: bson.D{{Key: "participants", Value: 1}}},
-	})
-	if err != nil {
-		return err
-	}
+// func (r *ChatRepository) EnsureIndexes(ctx context.Context) error {
+// 	// rooms
+// 	_, err := r.rooms().Indexes().CreateMany(ctx, []mongo.IndexModel{
+// 		{Keys: bson.D{{Key: "type", Value: 1}, {Key: "dmKey", Value: 1}}, Options: options.Index().SetUnique(true)}, // unique cho DM
+// 		{Keys: bson.D{{Key: "updatedAt", Value: -1}}},
+// 		{Keys: bson.D{{Key: "participants", Value: 1}}},
+// 	})
+// 	if err != nil {
+// 		return err
+// 	}
 
-	// memberships
-	_, err = r.memberships().Indexes().CreateMany(ctx, []mongo.IndexModel{
-		{Keys: bson.D{{Key: "roomId", Value: 1}, {Key: "userId", Value: 1}}, Options: options.Index().SetUnique(true)},
-		{Keys: bson.D{{Key: "userId", Value: 1}}},
-		{Keys: bson.D{{Key: "roomId", Value: 1}}},
-	})
-	if err != nil {
-		return err
-	}
+// 	// memberships
+// 	_, err = r.memberships().Indexes().CreateMany(ctx, []mongo.IndexModel{
+// 		{Keys: bson.D{{Key: "roomId", Value: 1}, {Key: "userId", Value: 1}}, Options: options.Index().SetUnique(true)},
+// 		{Keys: bson.D{{Key: "userId", Value: 1}}},
+// 		{Keys: bson.D{{Key: "roomId", Value: 1}}},
+// 	})
+// 	if err != nil {
+// 		return err
+// 	}
 
-	// messages
-	_, err = r.messages().Indexes().CreateMany(ctx, []mongo.IndexModel{
-		{Keys: bson.D{{Key: "roomId", Value: 1}, {Key: "seq", Value: -1}}},       // phân trang theo seq
-		{Keys: bson.D{{Key: "roomId", Value: 1}, {Key: "createdAt", Value: -1}}}, // tuỳ
-	})
-	if err != nil {
-		return err
-	}
+// 	// messages
+// 	_, err = r.messages().Indexes().CreateMany(ctx, []mongo.IndexModel{
+// 		{Keys: bson.D{{Key: "roomId", Value: 1}, {Key: "seq", Value: -1}}},       // phân trang theo seq
+// 		{Keys: bson.D{{Key: "roomId", Value: 1}, {Key: "createdAt", Value: -1}}}, // tuỳ
+// 	})
+// 	if err != nil {
+// 		return err
+// 	}
 
-	// users
-	_, err = r.users().Indexes().CreateMany(ctx, []mongo.IndexModel{
-		{Keys: bson.D{{Key: "email", Value: 1}}, Options: options.Index().SetUnique(true)},
-		{Keys: bson.D{{Key: "username", Value: 1}}},
-	})
-	return err
-}
+// 	// users
+// 	_, err = r.users().Indexes().CreateMany(ctx, []mongo.IndexModel{
+// 		{Keys: bson.D{{Key: "email", Value: 1}}, Options: options.Index().SetUnique(true)},
+// 		{Keys: bson.D{{Key: "username", Value: 1}}},
+// 	})
+// 	return err
+// }
 
 func (r *ChatRepository) GetUnread(ctx context.Context, roomID, userID primitive.ObjectID) int64 {
 	var doc struct {
@@ -234,4 +269,47 @@ func (r *ChatRepository) GetUnread(ctx context.Context, roomID, userID primitive
 	_ = r.memberships().FindOne(ctx, bson.M{"roomId": roomID, "userId": userID},
 		options.FindOne().SetProjection(bson.M{"unread": 1})).Decode(&doc)
 	return doc.Unread
+}
+
+// Repo
+func (r *ChatRepository) ListRoomsOfUserSorted(
+	ctx context.Context, me primitive.ObjectID, skip, limit int,
+) ([]models.RoomModel, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	cur, err := r.rooms().Find(
+		ctx,
+		bson.M{"participants": me}, // filter theo user
+		options.Find().SetSort(bson.D{{Key: "updatedAt", Value: -1}}). // sort theo last activity
+										SetSkip(int64(skip)).
+										SetLimit(int64(limit)),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer cur.Close(ctx)
+
+	var out []models.RoomModel
+	if err := cur.All(ctx, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (r *ChatRepository) FindRoomsByIDsSorted(ctx context.Context, ids []primitive.ObjectID) ([]models.RoomModel, error) {
+	if len(ids) == 0 {
+		return []models.RoomModel{}, nil
+	}
+	cur, err := r.rooms().Find(ctx, bson.M{"_id": bson.M{"$in": ids}})
+	if err != nil {
+		return nil, err
+	}
+	defer cur.Close(ctx)
+
+	var out []models.RoomModel
+	if err := cur.All(ctx, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
