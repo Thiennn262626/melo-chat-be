@@ -22,6 +22,7 @@ func SetupRoutes(router *gin.Engine, container *dependencies.Container) {
 			// user
 			UserRouter(protected, container)
 			RoomRouter(protected, container)
+			MessageRouter(protected, container)
 		}
 	}
 
