@@ -1,6 +1,8 @@
 package entities
 
-import "time"
+import (
+	"time"
+)
 
 type RoomType string
 
@@ -19,9 +21,11 @@ type LastMessage struct {
 // Tóm tắt hiển thị ở sidebar
 type RoomSummary struct {
 	ID           string       `json:"id"`
-	Type         RoomType     `json:"type"`           // dm|group
-	Name         string       `json:"name,omitempty"` // group
-	Participants []UserBrief  `json:"participants"`   // DM: 2 người
+	Type         RoomType     `json:"type"` // dm|group
+	Name         string       `json:"name,omitempty"`
+	AvatarURL    string       `json:"avatar_url,omitempty"` // group
+	Seq          int64        `json:"seq"`                  // seq lớn nhất đã cấp phát
+	Participants []UserBrief  `json:"participants"`         // DM: 2 người
 	LastMessage  *LastMessage `json:"last_message,omitempty"`
 	Unread       int64        `json:"unread"`
 	UpdatedAt    time.Time    `json:"updated_at"`
@@ -58,4 +62,39 @@ type SendMessageRequest struct {
 func (r *RoomSummary) WithUnread(u int64) RoomSummary {
 	r.Unread = u
 	return *r
+}
+
+func (r *RoomSummary) UpdateRoomName(meID string) *RoomSummary {
+	if r == nil || r.Type != RoomDM {
+		return r
+	}
+	// DM: participants phải có 2 người, nhưng vẫn phòng hờ
+	switch n := len(r.Participants); n {
+	case 2:
+		p0, p1 := r.Participants[0], r.Participants[1]
+		if p0.ID == meID {
+			r.Name = firstNonEmpty(p1.Name, r.Name)
+		} else if p1.ID == meID {
+			r.Name = firstNonEmpty(p0.Name, r.Name)
+		} else {
+			// không khớp meID (trường hợp dữ liệu lạ) → lấy tên đầu tiên
+			r.Name = firstNonEmpty(p0.Name, r.Name)
+		}
+	default:
+		// fallback: tìm participant khác meID
+		for _, p := range r.Participants {
+			if p.ID != meID && p.Name != "" {
+				r.Name = p.Name
+				break
+			}
+		}
+	}
+	return r
+}
+
+func firstNonEmpty(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
 }

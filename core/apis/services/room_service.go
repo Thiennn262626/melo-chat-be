@@ -136,6 +136,7 @@ func (s *RoomService) ListRoomsOfUser(ctx context.Context, meHex string, skip, l
 		users, _ := s.Repo.FindUsersByIDs(ctx, r.Participants)
 		rs := mapRoomSummaryFromModel(&r, users, 0)
 		rs.Unread = s.Repo.GetUnread(ctx, r.ID, me)
+		rs.UpdateRoomName(meHex) // các cuộc hội thoại cá nhân sẽ có tên của người kia
 		items = append(items, rs)
 	}
 
