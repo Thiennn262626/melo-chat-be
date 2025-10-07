@@ -119,6 +119,7 @@ func (s *WSService) SaveMessage(ctx context.Context, sender_id string, req entit
 
 	return out, nil
 }
+
 func (s *WSService) LoadRecentMessages(ctx context.Context, conversationID string, limit int) ([]entities.Message, error) {
 	roomID, err := helpers.Oid(conversationID)
 	if err != nil {

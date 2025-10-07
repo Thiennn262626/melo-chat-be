@@ -10,10 +10,11 @@ import (
 )
 
 type Container struct {
-	AuthController *controllers.AuthController
-	UserController *controllers.UserController
-	RoomController *controllers.RoomController
-	WSController   *ws.WSController
+	AuthController    *controllers.AuthController
+	UserController    *controllers.UserController
+	RoomController    *controllers.RoomController
+	MessageController *controllers.MessageController
+	WSController      *ws.WSController
 }
 
 // db *mongo.Database, rdb *redis.Client
@@ -39,9 +40,13 @@ func InitContainer() *Container {
 	roomSvc := services.NewRoomService(chatRepo, rdb)
 	roomCtrl := controllers.NewRoomController(roomSvc)
 
+	messCtrl := controllers.NewMessageController(wsSvc)
+
 	return &Container{
-		AuthController: authCtrl,
-		UserController: userCtrl,
-		WSController:   wsCtrl,
-		RoomController: roomCtrl}
+		AuthController:    authCtrl,
+		UserController:    userCtrl,
+		WSController:      wsCtrl,
+		RoomController:    roomCtrl,
+		MessageController: messCtrl,
+	}
 }
