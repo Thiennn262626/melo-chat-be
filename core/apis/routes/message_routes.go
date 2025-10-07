@@ -11,5 +11,6 @@ func MessageRouter(router *gin.RouterGroup, container *dependencies.Container) {
 	Message := router.Group("/message")
 	{
 		Message.POST("/", MessageCtr.SendMessageHandler) // send message
+		// Message.GET("/", MessageCtr.GetMessageByRoomIdHandler)  // get message/?room_id=...&limit=30&before_seq=1234
 	}
 }

@@ -207,6 +207,8 @@ func mapRoomSummaryFromModel(r *models.RoomModel, participants []models.UserMode
 		ID:           r.ID.Hex(),
 		Type:         entities.RoomType(r.Type),
 		Name:         r.Name,
+		AvatarURL:    r.AvatarURL,
+		Seq:          r.Seq,
 		Participants: pb,
 		LastMessage:  lm,
 		Unread:       unread,
