@@ -31,13 +31,14 @@ func InitContainer() *Container {
 	authSvc := services.NewAuthService(authRepo, rdb)
 	authCtrl := controllers.NewAuthController(authSvc)
 
-	chatRepo := repositories.NewChatRepository(db)
-	wsSvc := services.NewWSService(chatRepo, rdb)
+	roomRepo := repositories.NewRoomRepository(db)
+	messRepo := repositories.NewMessageRepository(db)
+	wsSvc := services.NewWSService(roomRepo, messRepo, userRepo, rdb)
 	wsCtrl := ws.NewWSController(wsSvc)
 
 	// userCtrl
 	// roomRepo := repositories.NewRoomRepository(db)
-	roomSvc := services.NewRoomService(chatRepo, rdb)
+	roomSvc := services.NewRoomService(roomRepo, userRepo, rdb)
 	roomCtrl := controllers.NewRoomController(roomSvc)
 
 	messCtrl := controllers.NewMessageController(wsSvc)

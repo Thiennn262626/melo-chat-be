@@ -77,35 +77,35 @@ func MapAttachmentModel(a models.AttachmentModel) *entities.Attachment {
 	}
 }
 
-func MapMessageModel(m models.MessageModel, sender models.UserModel, atts []models.AttachmentModel) *entities.Message {
-	att := make([]entities.Attachment, 0, len(atts))
-	for _, a := range atts {
-		att = append(att, *MapAttachmentModel(a))
-	}
-	var reply *entities.ReplyInfo
-	if m.ReplyTo != nil {
-		reply = &entities.ReplyInfo{
-			MsgID: oidHex(m.ReplyTo.MsgID),
-			Snip:  m.ReplyTo.Snip,
-			Sid:   oidHex(m.ReplyTo.Sid),
-			Ts:    m.ReplyTo.Ts,
-		}
-	}
-	return &entities.Message{
-		ID:            oidHex(m.ID),
-		RoomID:        oidHex(m.RoomID),
-		Seq:           m.Seq,
-		Type:          entities.MessageType(m.Type),
-		Sender:        *MapUserBrief(&sender),
-		Text:          m.Text,
-		Attachments:   att,
-		CreatedAt:     m.CreatedAt,
-		EditedAt:      m.EditedAt,
-		DeletedForAll: m.DeletedForAll,
-		Reactions:     m.Reactions,
-		ReplyTo:       reply,
-	}
-}
+// func MapMessageModel(m models.MessageModel, sender models.UserModel, atts []models.AttachmentModel) *entities.Message {
+// 	att := make([]entities.Attachment, 0, len(atts))
+// 	for _, a := range atts {
+// 		att = append(att, *MapAttachmentModel(a))
+// 	}
+// 	var reply *entities.ReplyInfo
+// 	if m.ReplyTo != nil {
+// 		reply = &entities.ReplyInfo{
+// 			MsgID: oidHex(m.ReplyTo.MsgID),
+// 			Snip:  m.ReplyTo.Snip,
+// 			Sid:   oidHex(m.ReplyTo.Sid),
+// 			Ts:    m.ReplyTo.Ts,
+// 		}
+// 	}
+// 	return &entities.Message{
+// 		ID:            oidHex(m.ID),
+// 		RoomID:        oidHex(m.RoomID),
+// 		Seq:           m.Seq,
+// 		Type:          entities.MessageType(m.Type),
+// 		Sender:        *MapUserBrief(&sender),
+// 		Text:          m.Text,
+// 		Attachments:   att,
+// 		CreatedAt:     m.CreatedAt,
+// 		EditedAt:      m.EditedAt,
+// 		DeletedForAll: m.DeletedForAll,
+// 		Reactions:     m.Reactions,
+// 		ReplyTo:       reply,
+// 	}
+// }
 
 func formatDate(d *time.Time) string {
 	if d == nil {

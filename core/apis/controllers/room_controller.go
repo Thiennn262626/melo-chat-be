@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"errors"
 	"melo-chat-be/core/apis/services"
 	"melo-chat-be/core/entities"
 	"melo-chat-be/core/helpers"
@@ -97,4 +98,33 @@ func (c *RoomController) ListMyRoomsHandler(ctx *gin.Context) {
 	}
 	resp := utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, page)
 	ctx.JSON(http.StatusOK, resp)
+}
+
+// controllers/room_controller.go
+func (c *RoomController) RoomDetailHandler(ctx *gin.Context) {
+	meID := ctx.GetString("user_id")
+	roomHex := ctx.Param("id")
+	if roomHex == "" {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, "room_id is required", "bad_request")
+		ctx.JSON(http.StatusBadRequest, resp)
+		return
+	}
+
+	detail, err := c.Service.GetRoomDetail(ctx.Request.Context(), meID, roomHex)
+	if err != nil {
+		switch {
+		case errors.Is(err, services.ErrForbidden):
+			ctx.JSON(http.StatusForbidden,
+				utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, "forbidden", "forbidden"))
+		case errors.Is(err, services.ErrNotFound):
+			ctx.JSON(http.StatusNotFound,
+				utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, "room not found", "not_found"))
+		default:
+			ctx.JSON(http.StatusInternalServerError,
+				utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, err.Error(), "server_error"))
+		}
+		return
+	}
+
+	ctx.JSON(http.StatusOK, utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, detail))
 }

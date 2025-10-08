@@ -13,6 +13,6 @@ func RoomRouter(router *gin.RouterGroup, container *dependencies.Container) {
 		room.GET("/exist", roomCtr.CheckDMExistHandler)
 		room.POST("/", roomCtr.CreateRoomHandler) // creat room
 		room.GET("/", roomCtr.ListMyRoomsHandler)
-		// room.GET("/:id", roomCtr.RoomDetaikHandler)
+		room.GET("/:id", roomCtr.RoomDetailHandler)
 	}
 }
