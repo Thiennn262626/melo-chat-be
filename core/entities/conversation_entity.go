@@ -31,15 +31,48 @@ type RoomSummary struct {
 	UpdatedAt    time.Time    `json:"updated_at"`
 }
 
+type MembershipLite struct {
+	Role        Role      `json:"role"`
+	LastReadSeq int64     `json:"last_read_seq"`
+	LastReadAt  time.Time `json:"last_read_at"`
+	Unread      int64     `json:"unread"`
+}
+
 // Chi tiết room (nếu cần mở rộng sau này)
 type RoomDetail struct {
-	ID           string       `json:"id"`
-	Type         RoomType     `json:"type"`
-	Name         string       `json:"name,omitempty"`
-	Participants []UserBrief  `json:"participants"`
-	LastMessage  *LastMessage `json:"last_message,omitempty"`
-	CreatedAt    time.Time    `json:"created_at"`
-	UpdatedAt    time.Time    `json:"updated_at"`
+	ID           string         `json:"id"`
+	Type         RoomType       `json:"type"`
+	Name         string         `json:"name,omitempty"`
+	Participants []UserBrief    `json:"participants"`
+	LastMessage  *LastMessage   `json:"last_message,omitempty"`
+	Me           MembershipLite `json:"me"` // trạng thái của "tôi" trong room
+	CreatedAt    time.Time      `json:"created_at"`
+	UpdatedAt    time.Time      `json:"updated_at"`
+}
+
+// helper đổi tên DM = tên người còn lại
+func (r *RoomDetail) UpdateRoomNameForDM(meID string) {
+	if r == nil || r.Type != RoomDM {
+		return
+	}
+	if len(r.Participants) == 2 {
+		if r.Participants[0].ID == meID {
+			if r.Participants[1].Name != "" {
+				r.Name = r.Participants[1].Name
+			}
+		} else {
+			if r.Participants[0].Name != "" {
+				r.Name = r.Participants[0].Name
+			}
+		}
+	} else {
+		for _, p := range r.Participants {
+			if p.ID != meID && p.Name != "" {
+				r.Name = p.Name
+				break
+			}
+		}
+	}
 }
 
 // Rooms & messages

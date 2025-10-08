@@ -32,7 +32,8 @@ type Message struct {
 	ID            string         `json:"id"`
 	RoomID        string         `json:"room_id"`
 	Seq           int64          `json:"seq"`
-	Type          MessageType    `json:"type"` // text|file
+	Type          MessageType    `json:"type"`  // text|file
+	IsMe          bool           `json:"is_me"` // 👈 thêm
 	Sender        UserBrief      `json:"sender"`
 	Text          string         `json:"text,omitempty"`
 	Attachments   []Attachment   `json:"attachments,omitempty"`

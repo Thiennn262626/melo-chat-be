@@ -13,16 +13,16 @@ import (
 )
 
 type AuthRepository struct {
-	db *mongo.Database
+	BaseMongoRepo
 }
 
 func NewAuthRepository(db *mongo.Database) *AuthRepository {
-	return &AuthRepository{db: db}
+	return &AuthRepository{BaseMongoRepo{db: db}}
 }
 
 func (r *AuthRepository) FindByEmail(ctx context.Context, email string) (*models.UserModel, error) {
 	var user models.UserModel
-	err := r.db.Collection("users").FindOne(ctx, bson.M{"email": email}).Decode(&user)
+	err := r.users().FindOne(ctx, bson.M{"email": email}).Decode(&user)
 	if err != nil {
 		return nil, err
 	}
@@ -32,7 +32,7 @@ func (r *AuthRepository) FindByEmail(ctx context.Context, email string) (*models
 
 func (r *AuthRepository) FindAccountByEmail(ctx context.Context, email string) (*models.UserModel, error) {
 	var user models.UserModel
-	err := r.db.Collection("users").FindOne(ctx, bson.M{"email": email}).Decode(&user)
+	err := r.users().FindOne(ctx, bson.M{"email": email}).Decode(&user)
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +46,7 @@ func (r *AuthRepository) FindAccountByID(ctx context.Context, userID string) (*m
 	}
 
 	var user models.UserModel
-	err = r.db.Collection("users").FindOne(ctx, bson.M{"_id": objectID}).Decode(&user)
+	err = r.users().FindOne(ctx, bson.M{"_id": objectID}).Decode(&user)
 	if err != nil {
 		log.Println("err: ", err)
 		return nil, err
@@ -57,6 +57,6 @@ func (r *AuthRepository) FindAccountByID(ctx context.Context, userID string) (*m
 func (r *AuthRepository) Create(ctx context.Context, user *models.UserModel) error {
 	user.CreatedAt = time.Now().UTC()
 	user.Status = "offline"
-	_, err := r.db.Collection("users").InsertOne(ctx, user)
+	_, err := r.users().InsertOne(ctx, user)
 	return err
 }

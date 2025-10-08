@@ -3,24 +3,32 @@ package services
 import (
 	"context"
 	"errors"
+	"math"
 	"melo-chat-be/core/apis/repositories"
 	"melo-chat-be/core/entities"
 	"melo-chat-be/core/helpers"
 	"melo-chat-be/core/models"
 	"melo-chat-be/core/utils"
-	"sort"
+	"strconv"
 	"strings"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
+var (
+	ErrForbidden = errors.New("forbidden")
+	ErrNotFound  = errors.New("not_found")
+)
+
 type WSService struct {
-	Repo  *repositories.ChatRepository
-	Redis *utils.R
+	RoomRepo *repositories.RoomRepository
+	MessRepo *repositories.MessageRepository
+	UserRepo *repositories.UserRepository
+	Redis    *utils.R
 }
 
-func NewWSService(repo *repositories.ChatRepository, redis *utils.R) *WSService {
-	return &WSService{Repo: repo, Redis: redis}
+func NewWSService(roomRepo *repositories.RoomRepository, messRepo *repositories.MessageRepository, userRepo *repositories.UserRepository, redis *utils.R) *WSService {
+	return &WSService{RoomRepo: roomRepo, MessRepo: messRepo, UserRepo: userRepo, Redis: redis}
 }
 
 // SaveMessage nhận request từ FE (REST hoặc WS) và trả về Message đã lưu (entities)
@@ -40,7 +48,7 @@ func (s *WSService) SaveMessage(ctx context.Context, sender_id string, req entit
 	}
 
 	// 1) Cấp phát seq atomically trên room
-	seq, err := (*s.Repo).IncRoomSeq(ctx, roomID)
+	seq, err := (*s.RoomRepo).IncRoomSeq(ctx, roomID)
 	if err != nil {
 		return out, err
 	}
@@ -63,7 +71,7 @@ func (s *WSService) SaveMessage(ctx context.Context, sender_id string, req entit
 	// (tuỳ) gắn ReplyTo/Attachments nếu có trong req
 
 	// 3) Lưu DB
-	saved, err := (*s.Repo).InsertMessage(ctx, msgModel)
+	saved, err := (*s.MessRepo).InsertMessage(ctx, msgModel)
 	if err != nil {
 		return out, err
 	}
@@ -76,20 +84,20 @@ func (s *WSService) SaveMessage(ctx context.Context, sender_id string, req entit
 		CreatedAt: saved.CreatedAt,
 		// SenderName/SenderAvatar có thể denorm sau nếu cần
 	}
-	if err := (*s.Repo).UpdateRoomLastMessage(ctx, roomID, lm, saved.CreatedAt); err != nil {
+	if err := (*s.RoomRepo).UpdateRoomLastMessage(ctx, roomID, lm, saved.CreatedAt); err != nil {
 		return out, err
 	}
 
 	// 5) Tăng unread cho mọi thành viên khác
 	if !senderID.IsZero() {
-		_ = (*s.Repo).IncUnreadExcept(ctx, roomID, senderID, 1)
+		_ = (*s.RoomRepo).IncUnreadExcept(ctx, roomID, senderID, 1)
 	}
 
 	// 6) Map sang entities để trả về
 	// (nếu FE cần sender brief)
 	var sender models.UserModel
 	if !senderID.IsZero() {
-		users, _ := (*s.Repo).FindUsersByIDs(ctx, []primitive.ObjectID{senderID})
+		users, _ := (*s.UserRepo).FindUsersByIDs(ctx, []primitive.ObjectID{senderID})
 		if len(users) > 0 {
 			sender = users[0]
 		}
@@ -99,6 +107,7 @@ func (s *WSService) SaveMessage(ctx context.Context, sender_id string, req entit
 		RoomID: saved.RoomID.Hex(),
 		Seq:    saved.Seq,
 		Type:   entities.MessageType(saved.Type),
+		IsMe:   true,
 		Sender: entities.UserBrief{
 			ID:     sender.ID.Hex(),
 			Name:   sender.Username,
@@ -119,64 +128,98 @@ func (s *WSService) SaveMessage(ctx context.Context, sender_id string, req entit
 
 	return out, nil
 }
+func (s *WSService) GetMessages(
+	ctx context.Context,
+	meHex string,
+	roomHex string,
+	beforeSeq int64,
+	limit int,
+) (entities.MessagesPage, error) {
 
-func (s *WSService) LoadRecentMessages(ctx context.Context, conversationID string, limit int) ([]entities.Message, error) {
-	roomID, err := helpers.Oid(conversationID)
+	var out entities.MessagesPage
+
+	meID, err := helpers.Oid(meHex)
 	if err != nil {
-		return nil, err
+		return out, err
 	}
-	if limit <= 0 || limit > 1000 {
-		limit = 50
-	}
-
-	// 1) Lấy theo seq desc (nhanh cho “load more” ngược)
-	ms, err := (*s.Repo).LoadRecentMessagesBySeqDesc(ctx, roomID, limit)
+	roomID, err := helpers.Oid(roomHex)
 	if err != nil {
-		return nil, err
+		return out, err
 	}
 
-	// 2) Batch lấy thông tin sender để map UserBrief (optional)
-	senderIDs := make(map[primitive.ObjectID]struct{})
-	for _, m := range ms {
+	// 1) check tôi có trong room không
+	ok, err := s.RoomRepo.IsMember(ctx, roomID, meID)
+	if err != nil {
+		return out, err
+	}
+	if !ok {
+		return out, ErrForbidden
+	}
+
+	// 2) phân trang: nếu before_seq = 0 => lấy mới nhất
+	msgModels, err := s.MessRepo.ListByRoomBeforeSeqDesc(ctx, roomID, beforeSeq, limit)
+	if err != nil {
+		return out, err
+	}
+
+	// 3) batch lấy sender brief
+	senderSet := make(map[primitive.ObjectID]struct{})
+	for _, m := range msgModels {
 		if !m.SenderID.IsZero() {
-			senderIDs[m.SenderID] = struct{}{}
+			senderSet[m.SenderID] = struct{}{}
 		}
 	}
-	var idList []primitive.ObjectID
-	for id := range senderIDs {
-		idList = append(idList, id)
+	senderIDs := make([]primitive.ObjectID, 0, len(senderSet))
+	for id := range senderSet {
+		senderIDs = append(senderIDs, id)
 	}
-	var senders map[primitive.ObjectID]models.UserModel
-	if len(idList) > 0 {
-		us, _ := (*s.Repo).FindUsersByIDs(ctx, idList)
-		senders = make(map[primitive.ObjectID]models.UserModel, len(us))
-		for _, u := range us {
-			senders[u.ID] = u
+	usersMap := map[primitive.ObjectID]models.UserModel{}
+	if len(senderIDs) > 0 {
+		users, _ := s.UserRepo.FindUsersByIDs(ctx, senderIDs)
+		for _, u := range users {
+			usersMap[u.ID] = u
 		}
 	}
 
-	// 3) Map sang entities
-	out := make([]entities.Message, 0, len(ms))
-	for _, m := range ms {
-		sb := entities.UserBrief{}
-		if u, ok := senders[m.SenderID]; ok {
-			sb = entities.UserBrief{ID: u.ID.Hex(), Name: u.Username, Avatar: u.AvatarURL}
+	// 4) map DTO (đang là seq desc), sau đó đảo lại cũ→mới
+	items := make([]entities.Message, 0, len(msgModels))
+	var minSeq int64 = math.MaxInt64
+	for _, m := range msgModels {
+		if m.Seq < minSeq {
+			minSeq = m.Seq
 		}
-		out = append(out, entities.Message{
-			ID:        m.ID.Hex(),
-			RoomID:    m.RoomID.Hex(),
-			Seq:       m.Seq,
-			Type:      entities.MessageType(m.Type),
-			Sender:    sb,
+		u := usersMap[m.SenderID]
+		items = append(items, entities.Message{
+			ID:     m.ID.Hex(),
+			RoomID: m.RoomID.Hex(),
+			Seq:    m.Seq,
+			Type:   entities.MessageType(m.Type),
+			IsMe:   u.ID.Hex() == meHex,
+			Sender: entities.UserBrief{
+				ID:     u.ID.Hex(),
+				Name:   u.Username,
+				Avatar: u.AvatarURL,
+			},
 			Text:      m.Text,
 			CreatedAt: m.CreatedAt,
 			EditedAt:  m.EditedAt,
-			// ReplyTo/Attachments/Reactions nếu bạn có
 		})
 	}
+	// đảo lại để FE render theo thời gian tăng dần
+	for i, j := 0, len(items)-1; i < j; i, j = i+1, j-1 {
+		items[i], items[j] = items[j], items[i]
+	}
 
-	// 4) Trả theo thứ tự cũ→mới để render
-	sort.Slice(out, func(i, j int) bool { return out[i].Seq < out[j].Seq })
+	// 5) meta: has_more nếu đủ limit; next = minSeq (dùng làm before_seq tiếp theo)
+	hasMore := len(msgModels) == limit
+	next := ""
+	if hasMore && minSeq != math.MaxInt64 {
+		next = strconv.FormatInt(minSeq, 10)
+	}
+	out = entities.MessagesPage{
+		Items: items,
+		Meta:  entities.PageMeta{HasMore: hasMore, Next: next},
+	}
 	return out, nil
 }
 
