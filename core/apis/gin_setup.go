@@ -16,7 +16,9 @@ func Setup() *gin.Engine {
 	f, _ := os.Create("log/application.log")
 	gin.DisableConsoleColor()
 	gin.DefaultWriter = io.MultiWriter(f)
-
+	if os.Getenv("APP_ENV") == "deploy" {
+		gin.SetMode(gin.ReleaseMode)
+	}
 	// Middlewares
 	app.Use(gin.LoggerWithFormatter(func(param gin.LogFormatterParams) string {
 		return fmt.Sprintf("%s - - [%s] \"%s %s %s %d %s \" \" %s\" \" %s\"\n",
