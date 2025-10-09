@@ -54,7 +54,7 @@ func (ac *AuthController) LoginHandler(ctx *gin.Context) {
 		ctx.JSON(http.StatusBadRequest, resp)
 		return
 	}
-
+	ctx.SetSameSite(http.SameSiteNoneMode)
 	ctx.SetCookie(
 		"refresh_token",                   // Tên cookie
 		refresh_token,                     // Giá trị
