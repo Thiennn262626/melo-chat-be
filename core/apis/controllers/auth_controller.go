@@ -7,6 +7,7 @@ import (
 	"melo-chat-be/core/entities"
 	"melo-chat-be/core/utils"
 	"net/http"
+	"regexp"
 
 	"github.com/gin-gonic/gin"
 )
@@ -17,6 +18,32 @@ type AuthController struct {
 
 func NewAuthController(service *services.AuthService) *AuthController {
 	return &AuthController{Service: service}
+}
+
+var emailRe = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
+
+func (ac *AuthController) CheckEmailHandler(c *gin.Context) {
+	email := c.Query("email")
+
+	if !emailRe.MatchString(email) {
+		c.JSON(http.StatusBadRequest, utils.BuildResponseFailed(
+			entities.MESSAGE_FAILED_NOT_FOUND, "invalid email format", "bad_request",
+		))
+		return
+	}
+
+	available, err := ac.Service.CheckEmailAvailable(c.Request.Context(), email)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, utils.BuildResponseFailed(
+			entities.MESSAGE_FAILED_NOT_FOUND, err.Error(), "server_error",
+		))
+		return
+	}
+
+	c.JSON(http.StatusOK, utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, gin.H{
+		"email":     email,
+		"available": available,
+	}))
 }
 
 func (ac *AuthController) RegisterHandler(ctx *gin.Context) {

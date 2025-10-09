@@ -9,6 +9,7 @@ import (
 	"melo-chat-be/core/entities"
 	"melo-chat-be/core/models"
 	"melo-chat-be/core/utils"
+	"strings"
 	"time"
 )
 
@@ -166,4 +167,16 @@ func (s *AuthService) RevokeSession(ctx context.Context, userID, jti string) err
 
 	// Xóa khỏi danh sách session
 	return s.Redis.Del(ctx, key)
+}
+
+func (s *AuthService) CheckEmailAvailable(ctx context.Context, email string) (bool, error) {
+	norm := strings.ToLower(strings.TrimSpace(email))
+	if norm == "" {
+		return false, nil
+	}
+	exists, err := s.Repo.EmailExists(ctx, norm)
+	if err != nil {
+		return false, err
+	}
+	return !exists, nil
 }

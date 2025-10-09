@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"melo-chat-be/core/models"
+	"strings"
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson"
@@ -59,4 +60,15 @@ func (r *AuthRepository) Create(ctx context.Context, user *models.UserModel) err
 	user.Status = "offline"
 	_, err := r.users().InsertOne(ctx, user)
 	return err
+}
+
+// Tạo unique index 1 lần lúc boot:
+// db.users.createIndex({ email_norm: 1 }, { unique: true })
+func (r *AuthRepository) EmailExists(ctx context.Context, email string) (bool, error) {
+	norm := strings.ToLower(strings.TrimSpace(email))
+	err := r.users().FindOne(ctx, bson.M{"email": norm}).Err()
+	if err == mongo.ErrNoDocuments {
+		return false, nil
+	}
+	return err == nil, err
 }

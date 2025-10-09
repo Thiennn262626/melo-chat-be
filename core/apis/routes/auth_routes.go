@@ -15,6 +15,7 @@ func AuthRoutes(router *gin.RouterGroup, container *dependencies.Container) {
 		auth.POST("/register", authCtr.RegisterHandler)
 		auth.POST("/login", authCtr.LoginHandler)
 		auth.POST("/refresh-token", middlewares.RefreshTokenMiddleware(), authCtr.ReFreshTokenHandler)
+		auth.GET("/check-email", authCtr.CheckEmailHandler)
 
 		// session handler
 		protected := auth.Group("/")
