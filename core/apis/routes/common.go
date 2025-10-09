@@ -5,10 +5,13 @@ import (
 )
 
 func RegisterCommonRouter(router *gin.RouterGroup) {
-	common := router.Group("/ping")
+	common := router.Group("/healthz")
 	{
 		common.GET("/", func(ctx *gin.Context) {
-			ctx.JSON(200, "success")
+			ctx.JSON(200, gin.H{"ok": true})
+		})
+		common.HEAD("/api/healthz", func(ctx *gin.Context) {
+			ctx.Status(204)
 		})
 	}
 }
