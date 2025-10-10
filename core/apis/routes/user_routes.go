@@ -11,5 +11,6 @@ func UserRouter(router *gin.RouterGroup, container *dependencies.Container) {
 	user := router.Group("/user")
 	{
 		user.GET("/my-info", userCtr.GetMyProfileHandler)
+		user.GET("/search", userCtr.SearchUsersHandler)
 	}
 }

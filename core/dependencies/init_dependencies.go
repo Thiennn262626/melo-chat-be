@@ -23,7 +23,9 @@ func InitContainer() *Container {
 	rdb := utils.RedisService
 	// userCtrl
 	userRepo := repositories.NewUserRepository(db)
-	userSvc := services.NewUserService(userRepo, rdb)
+	roomRepo := repositories.NewRoomRepository(db)
+
+	userSvc := services.NewUserService(roomRepo, userRepo, rdb)
 	userCtrl := controllers.NewUserController(userSvc)
 
 	// authCtrl
@@ -31,13 +33,11 @@ func InitContainer() *Container {
 	authSvc := services.NewAuthService(authRepo, rdb)
 	authCtrl := controllers.NewAuthController(authSvc)
 
-	roomRepo := repositories.NewRoomRepository(db)
 	messRepo := repositories.NewMessageRepository(db)
 	wsSvc := services.NewWSService(roomRepo, messRepo, userRepo, rdb)
 	wsCtrl := ws.NewWSController(wsSvc)
 
 	// userCtrl
-	// roomRepo := repositories.NewRoomRepository(db)
 	roomSvc := services.NewRoomService(roomRepo, userRepo, rdb)
 	roomCtrl := controllers.NewRoomController(roomSvc)
 
