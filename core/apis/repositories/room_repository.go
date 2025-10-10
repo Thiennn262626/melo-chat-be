@@ -5,6 +5,8 @@ import (
 	"errors"
 	"melo-chat-be/core/helpers"
 	"melo-chat-be/core/models"
+	"regexp"
+	"strings"
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson"
@@ -220,7 +222,6 @@ func (r *RoomRepository) GetUnread(ctx context.Context, roomID, userID primitive
 	return doc.Unread
 }
 
-// Repo
 func (r *RoomRepository) ListRoomsOfUserSorted(
 	ctx context.Context, me primitive.ObjectID, skip, limit int,
 ) ([]models.RoomModel, error) {
@@ -234,6 +235,95 @@ func (r *RoomRepository) ListRoomsOfUserSorted(
 										SetSkip(int64(skip)).
 										SetLimit(int64(limit)),
 	)
+	if err != nil {
+		return nil, err
+	}
+	defer cur.Close(ctx)
+
+	var out []models.RoomModel
+	if err := cur.All(ctx, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (r *RoomRepository) SearchRoomsOfUserSorted(
+	ctx context.Context, me primitive.ObjectID, q string, skip, limit int,
+) ([]models.RoomModel, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	q = strings.TrimSpace(q)
+
+	// nếu q rỗng → tái dùng list thường
+	if q == "" {
+		return r.ListRoomsOfUserSorted(ctx, me, skip, limit)
+	}
+
+	// keyword đã normalize ở DB (name_norm / username_norm) => lower-case (bạn đã strip accents khi lưu)
+	qnorm := strings.ToLower(q)
+	prefix := "^" + regexp.QuoteMeta(qnorm)
+
+	// NOTE: RoomModel của bạn cần các field: _id, type, name, name_norm(optional),
+	// participants, lastMessage, seq, updatedAt, createdAt, avatarUrl(optional), dmKey(optional)
+	pipeline := mongo.Pipeline{
+		// chỉ các room mà tôi tham gia
+		{{Key: "$match", Value: bson.M{"participants": me}}},
+		// xác định other user nếu là DM
+		{{Key: "$addFields", Value: bson.M{
+			"isDM": bson.M{"$eq": bson.A{"$type", models.RoomDM}},
+			"other": bson.M{"$first": bson.M{
+				"$filter": bson.M{
+					"input": "$participants",
+					"as":    "p",
+					"cond":  bson.M{"$ne": bson.A{"$$p", me}},
+				},
+			}},
+		}}},
+		// lấy thông tin other user (để có username_norm cho DM)
+		{{Key: "$lookup", Value: bson.M{
+			"from":         collUsers,
+			"localField":   "other",
+			"foreignField": "_id",
+			"as":           "otherUser",
+		}}},
+		{{Key: "$unwind", Value: bson.M{"path": "$otherUser", "preserveNullAndEmptyArrays": true}}},
+
+		// chọn field để search: group → name_norm; dm → otherUser.username_norm
+		{{Key: "$addFields", Value: bson.M{
+			"search_norm": bson.M{
+				"$cond": bson.A{
+					"$isDM",
+					"$otherUser.username_norm",
+					"$name_norm",
+				},
+			},
+		}}},
+		// match prefix (dùng index tốt)
+		{{Key: "$match", Value: bson.M{
+			"search_norm": bson.M{"$regex": prefix, "$options": "i"},
+		}}},
+		// sort mới nhất
+		{{Key: "$sort", Value: bson.M{"updatedAt": -1}}},
+		// chỉ project lại các trường của RoomModel để decode thẳng []models.RoomModel
+		{{Key: "$project", Value: bson.M{
+			"_id":          1,
+			"type":         1,
+			"name":         1,
+			"name_norm":    1, // nếu có trong model
+			"participants": 1,
+			"lastMessage":  1,
+			"seq":          1,
+			"updatedAt":    1,
+			"createdAt":    1,
+			"avatarUrl":    1, // nếu có trong model
+			"dmKey":        1, // nếu có trong model
+		}}},
+		{{Key: "$skip", Value: skip}},
+		{{Key: "$limit", Value: limit}},
+	}
+
+	cur, err := r.rooms().Aggregate(ctx, pipeline)
 	if err != nil {
 		return nil, err
 	}
@@ -261,4 +351,53 @@ func (r *RoomRepository) FindRoomsByIDsSorted(ctx context.Context, ids []primiti
 		return nil, err
 	}
 	return out, nil
+}
+
+func (r *RoomRepository) FindDMRoomIDsForPairs(
+	ctx context.Context, me primitive.ObjectID, others []primitive.ObjectID,
+) (map[primitive.ObjectID]primitive.ObjectID, error) {
+	if len(others) == 0 {
+		return map[primitive.ObjectID]primitive.ObjectID{}, nil
+	}
+
+	// rooms DM có participants chứa cả me và other
+	// dùng aggregation lọc DM và participants
+	pipeline := mongo.Pipeline{
+		{{Key: "$match", Value: bson.M{
+			"type":         models.RoomDM,
+			"participants": me,
+		}}},
+		{{Key: "$project", Value: bson.M{
+			"_id": 1, "participants": 1,
+		}}},
+		{{Key: "$addFields", Value: bson.M{
+			"other": bson.M{"$filter": bson.M{
+				"input": "$participants",
+				"as":    "p",
+				"cond":  bson.M{"$ne": []interface{}{"$$p", me}},
+			}},
+		}}},
+		{{Key: "$unwind", Value: "$other"}},
+		{{Key: "$match", Value: bson.M{"other": bson.M{"$in": others}}}},
+		{{Key: "$project", Value: bson.M{"_id": 1, "other": 1}}},
+	}
+
+	cur, err := r.rooms().Aggregate(ctx, pipeline)
+	if err != nil {
+		return nil, err
+	}
+	defer cur.Close(ctx)
+
+	result := make(map[primitive.ObjectID]primitive.ObjectID)
+	for cur.Next(ctx) {
+		var doc struct {
+			ID    primitive.ObjectID `bson:"_id"`
+			Other primitive.ObjectID `bson:"other"`
+		}
+		if err := cur.Decode(&doc); err != nil {
+			return nil, err
+		}
+		result[doc.Other] = doc.ID // map[otherUserID]roomID
+	}
+	return result, cur.Err()
 }

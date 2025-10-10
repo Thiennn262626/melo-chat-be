@@ -128,3 +128,17 @@ func (c *RoomController) RoomDetailHandler(ctx *gin.Context) {
 
 	ctx.JSON(http.StatusOK, utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, detail))
 }
+
+func (c *RoomController) SearchRoomsHandler(ctx *gin.Context) {
+	meID := ctx.GetString("user_id")
+	q := ctx.DefaultQuery("q", "")
+	skip, _ := strconv.Atoi(ctx.DefaultQuery("skip", "0"))
+	limit, _ := strconv.Atoi(ctx.DefaultQuery("limit", "20"))
+
+	page, err := c.Service.SearchRoomsOfUser(ctx.Request.Context(), meID, q, skip, limit)
+	if err != nil {
+		ctx.JSON(http.StatusInternalServerError, utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, err.Error(), "server_error"))
+		return
+	}
+	ctx.JSON(http.StatusOK, utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, page))
+}

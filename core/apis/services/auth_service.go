@@ -7,6 +7,7 @@ import (
 	"log"
 	"melo-chat-be/core/apis/repositories"
 	"melo-chat-be/core/entities"
+	"melo-chat-be/core/helpers"
 	"melo-chat-be/core/models"
 	"melo-chat-be/core/utils"
 	"strings"
@@ -63,6 +64,8 @@ func (s *AuthService) Register(ctx context.Context, req RegisterRequest) (*entit
 		Bio:          "Chưa cập nhật",
 		AvatarURL:    "",
 		Status:       "offline",
+		EmailNorm:    helpers.EmailNorm(req.Email),
+		UsernameNorm: helpers.UsernameNorm(req.Username),
 	}
 
 	err = s.Repo.Create(ctx, user)

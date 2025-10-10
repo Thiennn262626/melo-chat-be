@@ -20,3 +20,12 @@ type UserBrief struct {
 	Name   string `json:"name"`
 	Avatar string `json:"avatar_url"`
 }
+
+type UserSearchItem struct {
+	User     UserBrief `json:"user"`
+	DMRoomID string    `json:"dm_room_id,omitempty"`
+}
+type UserSearchPage struct {
+	Items []UserSearchItem `json:"items"`
+	Meta  PageMeta         `json:"meta"`
+}

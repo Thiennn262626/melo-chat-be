@@ -27,6 +27,9 @@ type UserModel struct {
 	DOB          *time.Time         `bson:"dob,omitempty"`
 	LastLogin    time.Time          `bson:"lastLogin,omitempty"`
 	CreatedAt    time.Time          `bson:"createdAt"`
+	// for search
+	UsernameNorm string `bson:"username_norm"`
+	EmailNorm    string `bson:"email_norm"`
 }
 
 // Index gợi ý:

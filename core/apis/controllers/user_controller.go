@@ -5,6 +5,8 @@ import (
 	"melo-chat-be/core/entities"
 	"melo-chat-be/core/utils"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -40,4 +42,22 @@ func (uc *UserController) GetMyProfileHandler(ctx *gin.Context) {
 	}
 	resp := utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, user_profile)
 	ctx.JSON(http.StatusOK, resp)
+}
+
+func (u *UserController) SearchUsersHandler(c *gin.Context) {
+	meID := c.GetString("user_id")
+	q := strings.TrimSpace(c.DefaultQuery("q", ""))
+	skip, _ := strconv.Atoi(c.DefaultQuery("skip", "0"))
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	if limit <= 0 || limit > 50 {
+		limit = 20
+	}
+
+	page, err := u.Service.SearchPeople(c.Request.Context(), meID, q, skip, limit)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError,
+			utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, err.Error(), "server_error"))
+		return
+	}
+	c.JSON(http.StatusOK, utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, page))
 }

@@ -114,19 +114,7 @@ func (s *RoomService) ListRoomsOfUser(ctx context.Context, meHex string, skip, l
 	if err != nil {
 		return entities.RoomsPage{}, err
 	}
-
-	// // 1) lấy roomIds từ memberships của tôi
-	// roomIDs, err := s.RoomRepo.ListRoomIDsOfUser(ctx, me, skip, limit) // repo aggregate hoặc 2 bước
-	// if err != nil {
-	// 	return entities.RoomsPage{}, err
-	// }
-
 	// // 2) lấy rooms theo ids, sort updatedAt desc
-	// rooms, err := s.RoomRepo.FindRoomsByIDsSorted(ctx, roomIDs)
-	// if err != nil {
-	// 	return entities.RoomsPage{}, err
-	// }
-
 	rooms, err := s.RoomRepo.ListRoomsOfUserSorted(ctx, me, skip, limit)
 	if err != nil {
 		return entities.RoomsPage{}, err
@@ -143,6 +131,41 @@ func (s *RoomService) ListRoomsOfUser(ctx context.Context, meHex string, skip, l
 	}
 
 	// 4) meta
+	hasMore := len(items) == limit
+	next := strconv.Itoa(skip + len(items))
+	return entities.RoomsPage{
+		Items: items,
+		Meta:  entities.PageMeta{HasMore: hasMore, Next: next},
+	}, nil
+}
+
+func (s *RoomService) SearchRoomsOfUser(
+	ctx context.Context, meHex, q string, skip, limit int,
+) (entities.RoomsPage, error) {
+	me, err := helpers.Oid(meHex)
+	if err != nil {
+		return entities.RoomsPage{}, err
+	}
+
+	rooms, err := s.RoomRepo.SearchRoomsOfUserSorted(ctx, me, q, skip, limit)
+	if err != nil {
+		return entities.RoomsPage{}, err
+	}
+
+	items := make([]entities.RoomSummary, 0, len(rooms))
+	for _, r := range rooms {
+		// load participants (brief)
+		users, _ := s.UserRepo.FindUsersByIDs(ctx, r.Participants)
+
+		rs := mapRoomSummaryFromModel(&r, users, 0)
+		// lấy unread của tôi (giữ đúng style hiện tại)
+		rs.Unread = s.RoomRepo.GetUnread(ctx, r.ID, me)
+		// nếu là DM → đổi tên hiển thị thành tên người kia
+		rs.UpdateRoomName(meHex)
+
+		items = append(items, rs)
+	}
+
 	hasMore := len(items) == limit
 	next := strconv.Itoa(skip + len(items))
 	return entities.RoomsPage{
