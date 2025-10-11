@@ -97,7 +97,7 @@ func (s *AuthService) Login(ctx context.Context, req entities.LoginRequest) (str
 	}
 
 	if !utils.CheckPasswordHash(req.Password, account_info.PasswordHash) {
-		return "", "", err
+		return "", "", errors.New("")
 	}
 
 	token, err := utils.JWT.GenerateAccessToken(account_info.ID.Hex())
