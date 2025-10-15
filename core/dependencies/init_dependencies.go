@@ -35,7 +35,8 @@ func InitContainer() *Container {
 
 	messRepo := repositories.NewMessageRepository(db)
 	wsSvc := services.NewWSService(roomRepo, messRepo, userRepo, rdb)
-	wsCtrl := ws.NewWSController(wsSvc)
+	wsHub := ws.NewHub(wsSvc)
+	wsCtrl := ws.NewWSController(wsHub)
 
 	// userCtrl
 	roomSvc := services.NewRoomService(roomRepo, userRepo, rdb)

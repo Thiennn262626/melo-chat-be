@@ -1,7 +1,7 @@
 package ws
 
 import (
-	"melo-chat-be/core/apis/services"
+	"log"
 	"net/http"
 	"time"
 
@@ -13,10 +13,9 @@ type WSController struct {
 	cfg      Config
 	upgrader websocket.Upgrader
 	hub      *Hub
-	svc      *services.WSService
 }
 
-func NewWSController(svc *services.WSService) *WSController {
+func NewWSController(hub *Hub) *WSController {
 	cfg := DefaultConfig()
 	return &WSController{
 		cfg: cfg,
@@ -26,12 +25,12 @@ func NewWSController(svc *services.WSService) *WSController {
 			EnableCompression: true,
 			CheckOrigin: func(r *http.Request) bool {
 				// DEV: cho FE localhost
-				origin := r.Header.Get("Origin")
-				return origin == "http://localhost:3000" || origin == "http://127.0.0.1:3000"
+				// origin := r.Header.Get("Origin")
+				// return origin == "http://localhost:3000" || origin == "http://127.0.0.1:3000"
+				return true
 			},
 		},
-		hub: NewHub(),
-		svc: svc,
+		hub: hub,
 	}
 }
 
@@ -46,11 +45,16 @@ func (ctl *WSController) Handle(c *gin.Context) {
 		return
 	}
 	_ = conn.SetReadDeadline(time.Now().Add(ctl.cfg.PongWait))
-
-	client := NewClient(ctl.hub, conn, ctl.cfg, ctl.svc)
+	meID := c.GetString("user_id")
+	log.Println("meID: ", meID)
+	if meID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized: UserID not found in context"})
+		return
+	}
+	client := NewClient(ctl.hub, meID, conn, ctl.cfg)
 	ctl.hub.register <- client
 
 	// chạy pumps
 	go client.writePump()
-	client.readPump()
+	client.readPump(c)
 }

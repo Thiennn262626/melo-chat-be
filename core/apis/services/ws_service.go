@@ -9,10 +9,12 @@ import (
 	"melo-chat-be/core/helpers"
 	"melo-chat-be/core/models"
 	"melo-chat-be/core/utils"
+	"melo-chat-be/core/ws"
 	"strconv"
 	"strings"
 
 	"go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 var (
@@ -25,10 +27,59 @@ type WSService struct {
 	MessRepo *repositories.MessageRepository
 	UserRepo *repositories.UserRepository
 	Redis    *utils.R
+	Hub      *ws.Hub
 }
 
 func NewWSService(roomRepo *repositories.RoomRepository, messRepo *repositories.MessageRepository, userRepo *repositories.UserRepository, redis *utils.R) *WSService {
-	return &WSService{RoomRepo: roomRepo, MessRepo: messRepo, UserRepo: userRepo, Redis: redis}
+	return &WSService{RoomRepo: roomRepo, MessRepo: messRepo, UserRepo: userRepo, Redis: redis, Hub: nil}
+}
+func (s *WSService) SetHub(h *ws.Hub) {
+	s.Hub = h
+}
+
+func (s *WSService) SaveMessageAndGetIDsMembers(ctx context.Context, sender_id string, req entities.SendMessageRequest) ([]string, error) {
+	var out []string
+
+	meID, err := helpers.Oid(sender_id)
+	if err != nil {
+		return out, err
+	}
+	roomID, err := helpers.Oid(req.RoomID)
+	if err != nil {
+		return out, err
+	}
+
+	// 1) room
+	rm, err := s.RoomRepo.FindRoomByID(ctx, roomID)
+	if err != nil {
+		if err == mongo.ErrNoDocuments {
+			return out, ErrNotFound
+		}
+		return out, err
+	}
+
+	// 2) kiểm tra membership của tôi
+	_, err = s.UserRepo.FindMembershipOfUser(ctx, roomID, meID)
+	if err != nil {
+		if err == mongo.ErrNoDocuments {
+			return out, ErrForbidden
+		}
+		return out, err
+	}
+
+	_, err = s.SaveMessage(ctx, sender_id, req)
+	if err != nil {
+		return out, err
+	}
+
+	for _, v := range rm.Participants {
+		uid := v.Hex()
+		if uid != sender_id {
+			out = append(out, uid)
+		}
+	}
+
+	return out, nil
 }
 
 // SaveMessage nhận request từ FE (REST hoặc WS) và trả về Message đã lưu (entities)
@@ -118,16 +169,9 @@ func (s *WSService) SaveMessage(ctx context.Context, sender_id string, req entit
 		// EditedAt / DeletedForAll / Reactions / ReplyTo / Attachments: tuỳ bạn map tiếp
 	}
 
-	// 7) (Tuỳ chọn) Publish Redis notify (multi-node)
-	// if s.Redis != nil {
-	//   _ = s.Redis.PublishJSON(ctx, "room:"+out.RoomID, map[string]any{
-	//     "type": "chat:receive",
-	//     "payload": out,
-	//   })
-	// }
-
 	return out, nil
 }
+
 func (s *WSService) GetMessages(
 	ctx context.Context,
 	meHex string,

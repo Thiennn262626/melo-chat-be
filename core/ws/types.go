@@ -3,9 +3,9 @@ package ws
 import "encoding/json"
 
 type Envelope struct {
-	V       int             `json:"v,omitempty"`
-	Type    string          `json:"type"` // "user:join" | "room:join" | "chat:send" | "ping" ...
-	Payload json.RawMessage `json:"payload,omitempty"`
+	V    int             `json:"v,omitempty"`
+	Type string          `json:"type"` // "user:join" | "room:join" | "chat:send" | "ping" ...
+	Data json.RawMessage `json:"data,omitempty"`
 }
 
 // Payloads

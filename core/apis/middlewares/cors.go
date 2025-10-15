@@ -2,7 +2,6 @@
 package middlewares
 
 import (
-	"log"
 	"net/http"
 	"strings"
 
@@ -21,7 +20,7 @@ func CORS() gin.HandlerFunc {
 
 	return func(c *gin.Context) {
 
-		log.Println(c.Request.Method, " CORS: ", c.Request.RequestURI)
+		// log.Println(c.Request.Method, " CORS: ", c.Request.RequestURI)
 		origin := c.GetHeader("Origin")
 		reqMethod := c.Request.Method
 		reqHdrs := c.GetHeader("Access-Control-Request-Headers") // ví dụ: "authorization"

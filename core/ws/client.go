@@ -1,33 +1,35 @@
 package ws
 
 import (
-	"melo-chat-be/core/apis/services"
+	"context"
 	"time"
 
 	"github.com/gorilla/websocket"
 )
 
 type Client struct {
-	hub   *Hub
-	conn  *websocket.Conn
-	cfg   Config
-	send  chan []byte
-	rooms map[string]struct{}
-	svc   *services.WSService
+	hub    *Hub
+	conn   *websocket.Conn
+	send   chan []byte
+	userID string
+	cfg    Config
+	rooms  map[string]struct{}
+	// svc    *services.WSService
 }
 
-func NewClient(h *Hub, conn *websocket.Conn, cfg Config, svc *services.WSService) *Client {
+func NewClient(h *Hub, userID string, conn *websocket.Conn, cfg Config) *Client {
 	return &Client{
-		hub:   h,
-		conn:  conn,
-		cfg:   cfg,
-		svc:   svc,
+		hub:    h,
+		userID: userID,
+		conn:   conn,
+		cfg:    cfg,
+		// svc:   svc,
 		send:  make(chan []byte, 256),
 		rooms: make(map[string]struct{}),
 	}
 }
 
-func (c *Client) readPump() {
+func (c *Client) readPump(ctx context.Context) {
 	defer func() {
 		c.hub.unregister <- c
 		_ = c.conn.Close()
@@ -48,7 +50,7 @@ func (c *Client) readPump() {
 		if msgType != websocket.TextMessage {
 			continue
 		}
-		dispatch(c, raw)
+		dispatch(ctx, c, raw)
 	}
 }
 
