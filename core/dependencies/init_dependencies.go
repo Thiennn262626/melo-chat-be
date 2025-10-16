@@ -7,6 +7,7 @@ import (
 	"melo-chat-be/core/apis/services"
 	"melo-chat-be/core/utils"
 	"melo-chat-be/core/ws"
+	"melo-chat-be/core/ws/ws_handlers"
 )
 
 type Container struct {
@@ -35,6 +36,7 @@ func InitContainer() *Container {
 
 	messRepo := repositories.NewMessageRepository(db)
 	wsSvc := services.NewWSService(roomRepo, messRepo, userRepo, rdb)
+	ws_handlers.RegisterAll()
 	wsHub := ws.NewHub(wsSvc)
 	wsCtrl := ws.NewWSController(wsHub)
 

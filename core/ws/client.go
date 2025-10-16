@@ -17,6 +17,15 @@ type Client struct {
 	// svc    *services.WSService
 }
 
+func (c *Client) Hub() *Hub                  { return c.hub }
+func (c *Client) Conn() *websocket.Conn      { return c.conn }
+func (c *Client) Send() chan []byte          { return c.send }
+func (c *Client) UserID() string             { return c.userID }
+func (c *Client) Cfg() Config                { return c.cfg }
+func (c *Client) Rooms() map[string]struct{} { return c.rooms }
+func (c *Client) SendRaw(b []byte)           { c.send <- b }
+func (c *Client) SendJSON(b []byte)          { c.SendRaw(b) }
+
 func NewClient(h *Hub, userID string, conn *websocket.Conn, cfg Config) *Client {
 	return &Client{
 		hub:    h,
