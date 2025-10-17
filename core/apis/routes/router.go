@@ -25,7 +25,7 @@ func SetupRoutes(router *gin.Engine, container *dependencies.Container) {
 			MessageRouter(protected, container)
 		}
 	}
-
+	// router *gin.Engine
 	// websocket
 	ws := router.Group("/ws")
 	container.WSController.Run()

@@ -29,5 +29,6 @@ func RecoveryHandler(ctx *gin.Context) {
 			ctx.Abort()
 		}
 	}()
+
 	ctx.Next()
 }

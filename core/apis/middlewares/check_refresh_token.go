@@ -1,7 +1,6 @@
 package middlewares
 
 import (
-	"log"
 	"melo-chat-be/core/utils"
 	"net/http"
 
@@ -24,8 +23,6 @@ func RefreshTokenMiddleware() gin.HandlerFunc {
 			ctx.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
 			return
 		}
-
-		log.Println("claims: ", claims)
 		// kiểm tra session tồn tại thay vì chỉ blacklist
 		// key := fmt.Sprintf("session:%s:%s", claims.Subject, claims.ID)
 		// exists, err := utils.RedisService.Exists(ctx, key) // tồn tại -> token vẫn hợp lệ

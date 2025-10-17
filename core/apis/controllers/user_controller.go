@@ -61,3 +61,7 @@ func (u *UserController) SearchUsersHandler(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, page))
 }
+
+func (u *UserController) CheckAuthHandler(c *gin.Context) {
+	c.JSON(http.StatusOK, utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, nil))
+}

@@ -38,18 +38,8 @@ func AuthMiddleware(container *dependencies.Container) gin.HandlerFunc {
 			c.Abort()
 			return
 		}
-		log.Println("claims: ", claims)
 		user_id := claims.Subject
-
-		account_info, err := container.AuthController.Service.Repo.FindAccountByID(c, user_id)
-		if err != nil {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "Người dùng không tồn tại"})
-			c.Abort()
-			return
-		}
-		// Gán thông tin user vào context
-		c.Set("user_id", account_info.ID.Hex())
-		log.Println("AuthMiddleware - account_info.ID.Hex(): ", account_info.ID.Hex())
+		c.Set("user_id", user_id)
 
 		c.Next()
 	}

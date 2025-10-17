@@ -1,33 +1,44 @@
 package ws
 
 import (
-	"melo-chat-be/core/apis/services"
+	"context"
 	"time"
 
 	"github.com/gorilla/websocket"
 )
 
 type Client struct {
-	hub   *Hub
-	conn  *websocket.Conn
-	cfg   Config
-	send  chan []byte
-	rooms map[string]struct{}
-	svc   *services.WSService
+	hub    *Hub
+	conn   *websocket.Conn
+	send   chan []byte
+	userID string
+	cfg    Config
+	rooms  map[string]struct{}
+	// svc    *services.WSService
 }
 
-func NewClient(h *Hub, conn *websocket.Conn, cfg Config, svc *services.WSService) *Client {
+func (c *Client) Hub() *Hub                  { return c.hub }
+func (c *Client) Conn() *websocket.Conn      { return c.conn }
+func (c *Client) Send() chan []byte          { return c.send }
+func (c *Client) UserID() string             { return c.userID }
+func (c *Client) Cfg() Config                { return c.cfg }
+func (c *Client) Rooms() map[string]struct{} { return c.rooms }
+func (c *Client) SendRaw(b []byte)           { c.send <- b }
+func (c *Client) SendJSON(b []byte)          { c.SendRaw(b) }
+
+func NewClient(h *Hub, userID string, conn *websocket.Conn, cfg Config) *Client {
 	return &Client{
-		hub:   h,
-		conn:  conn,
-		cfg:   cfg,
-		svc:   svc,
+		hub:    h,
+		userID: userID,
+		conn:   conn,
+		cfg:    cfg,
+		// svc:   svc,
 		send:  make(chan []byte, 256),
 		rooms: make(map[string]struct{}),
 	}
 }
 
-func (c *Client) readPump() {
+func (c *Client) readPump(ctx context.Context) {
 	defer func() {
 		c.hub.unregister <- c
 		_ = c.conn.Close()
@@ -48,7 +59,7 @@ func (c *Client) readPump() {
 		if msgType != websocket.TextMessage {
 			continue
 		}
-		dispatch(c, raw)
+		dispatch(ctx, c, raw)
 	}
 }
 

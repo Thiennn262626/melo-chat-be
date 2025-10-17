@@ -82,16 +82,6 @@ type CreateRoomRequest struct {
 	ParticipantIDs []string `json:"participant_ids"` // DM: include 2 IDs
 }
 
-type SendMessageRequest struct {
-	RoomID string      `json:"room_id"`
-	Type   MessageType `json:"type"` // text|file
-	Text   string      `json:"text,omitempty"`
-	// nếu upload qua REST: danh sách attachment meta sau khi upload xong
-	Attachments []Attachment `json:"attachments,omitempty"`
-	// reply
-	ReplyToMsgID string `json:"reply_to_msg_id,omitempty"`
-}
-
 func (r *RoomSummary) WithUnread(u int64) RoomSummary {
 	r.Unread = u
 	return *r
