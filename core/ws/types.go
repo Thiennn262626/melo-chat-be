@@ -30,14 +30,14 @@ const (
 
 type Envelope struct {
 	V     int             `json:"v,omitempty"`
-	Type  EventType       `json:"type"`
+	Type  EventType       `json:"type" binding:"omitempty,oneof=male female transgender cisgender"`
 	Data  json.RawMessage `json:"data,omitempty"`
 	ReqID string          `json:"reqId,omitempty"` // optional: map ack/error
 	TS    int64           `json:"ts,omitempty"`
 }
 
 type RoomPayload struct {
-	RoomID string `json:"roomId"`
+	RoomID string `json:"room_id"`
 }
 
 func MustJSON(v any) []byte {

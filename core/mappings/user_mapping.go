@@ -68,12 +68,12 @@ func MapRoomModel(r models.RoomModel, participants []models.UserModel) *entities
 
 func MapAttachmentModel(a models.AttachmentModel) *entities.Attachment {
 	return &entities.Attachment{
-		ID:        oidHex(a.ID),
-		RoomID:    oidHex(a.RoomID),
-		MessageID: oidHex(a.MessageID),
-		Kind:      a.Kind,
-		URL:       a.URL,
-		Size:      a.Size,
+		ID:     oidHex(a.ID),
+		RoomID: oidHex(a.RoomID),
+		// MessageID: oidHex(a.MessageID),
+		Kind: a.Kind,
+		URL:  a.URL,
+		Size: a.Size,
 	}
 }
 

@@ -3,14 +3,14 @@ package ws_handlers
 import "melo-chat-be/core/ws"
 
 // // Control
-// Ping     EventType = "ping"
-// Pong     EventType = "pong"
+// Ping     EventType = "ping" ->
+// Pong     EventType = "pong" <-
 // Ready    EventType = "ready"
-// ErrorEvt EventType = "error"
+// ErrorEvt EventType = "error" <-
 
 // // User/session
-// UserJoin EventType = "user:join"
-// UserOK   EventType = "user:ok"
+// UserJoin EventType = "user:join" ->
+// UserOK   EventType = "user:ok" <-
 
 // // Room
 // RoomJoin   EventType = "room:join"

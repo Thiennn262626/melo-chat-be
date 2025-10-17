@@ -9,14 +9,24 @@ const (
 	MsgFile MessageType = "file"
 )
 
+type SendMessageRequest struct {
+	RoomID string      `json:"room_id"`
+	Type   MessageType `json:"type"` // text|file
+	Text   string      `json:"text,omitempty"`
+	// nếu upload qua REST: danh sách attachment meta sau khi upload xong
+	Attachments []Attachment `json:"attachments,omitempty"`
+	// reply
+	ReplyToMsgID string `json:"reply_to_msg_id,omitempty"`
+}
+
 type Attachment struct {
 	ID     string `json:"id"`
 	RoomID string `json:"room_id"`
 	// MessageID có thể bỏ khi trả trong message
-	MessageID string `json:"message_id,omitempty"`
-	Kind      string `json:"kind"` // image/pdf/...
-	URL       string `json:"url"`
-	Size      int64  `json:"size"`
+	// MessageID string `json:"message_id,omitempty"`
+	Kind string `json:"kind"` // image/pdf/...
+	URL  string `json:"url"`
+	Size int64  `json:"size"`
 	// metadata bổ sung nếu cần (width/height/mime...)
 }
 

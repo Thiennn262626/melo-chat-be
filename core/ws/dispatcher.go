@@ -4,9 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"log"
-	"time"
-
-	"github.com/gorilla/websocket"
 )
 
 func dispatch(ctx context.Context, c *Client, raw []byte) {
@@ -20,9 +17,6 @@ func dispatch(ctx context.Context, c *Client, raw []byte) {
 		h(ctx, c, e)
 		return
 	}
-
 	// Fallback control
-	if e.Type == Ping {
-		_ = c.conn.WriteControl(websocket.PongMessage, nil, time.Now().Add(c.cfg.WriteWait))
-	}
+	c.SendRaw(MustJSON(Envelope{Type: ErrorEvt, Data: MustJSON(map[string]string{"message": "event not found"})}))
 }
