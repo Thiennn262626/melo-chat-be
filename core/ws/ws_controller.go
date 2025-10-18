@@ -25,14 +25,29 @@ func NewWSController(hub *Hub) *WSController {
 			EnableCompression: true,
 			CheckOrigin: func(r *http.Request) bool {
 				origin := r.Header.Get("Origin")
-				// cho phép FE dev
-				if origin == "http://localhost:3000" || origin == "http://127.0.0.1:3000" {
+
+				// 1. Danh sách các Origin được phép
+				allowedOrigins := map[string]bool{
+					// Môi trường Phát triển (FE Dev)
+					"http://localhost:3000": true,
+					"http://127.0.0.1:3000": true,
+					// Môi trường Sản xuất/Thử nghiệm (Production/Staging)
+					"https://melo-app.vercel.app": true, // <--- THÊM ORIGIN NÀY VÀO
+				}
+
+				// 2. Kiểm tra nếu Origin có trong danh sách cho phép
+				if allowedOrigins[origin] {
 					return true
 				}
-				// cho phép same-origin (nếu có)
+
+				// 3. Cho phép same-origin/không có Origin (ví dụ: Postman)
 				if origin == "" {
-					return true // Postman/không có Origin
+					// Cần xem xét kỹ: Trong môi trường production,
+					// bạn có thể KHÔNG muốn cho phép origin rỗng trừ khi bạn chắc chắn về luồng yêu cầu.
+					return true
 				}
+
+				// Mọi Origin khác đều bị từ chối
 				return false
 			},
 		},
