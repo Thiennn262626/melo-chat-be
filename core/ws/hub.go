@@ -157,28 +157,24 @@ func (h *Hub) Unregister(client *Client) {
 		client.userID, len(h.clientsByUser[client.userID]))
 }
 
-// ===== Broadcast =====
-
-// Broadcast cho toàn bộ hệ thống (ít dùng). Nếu cần, gọi thẳng hàm này.
-func (h *Hub) BroadcastAll(message []byte) {
-	stuck := make([]*Client, 0, 8)
+// Gửi tới tất cả phiên của một user
+func (h *Hub) SendToUser(userID string, message []byte) {
+	stuck := make([]*Client, 0, 2)
 
 	h.Mutex.RLock()
-	for _, set := range h.clientsByUser {
+	if set, ok := h.clientsByUser[userID]; ok {
 		for client := range set {
 			select {
 			case client.send <- message:
 			default:
-				// kênh tắc, thu thập để unregister sau khi nhả lock
 				stuck = append(stuck, client)
 			}
 		}
 	}
 	h.Mutex.RUnlock()
 
-	// Unregister ngoài lock để tránh deadlock
 	for _, c := range stuck {
-		log.Printf("Send blocked: disconnecting user %s", c.userID)
+		log.Printf("Error sending to user %s. Disconnecting.", userID)
 		h.Unregister(c)
 	}
 }
@@ -206,24 +202,28 @@ func (h *Hub) BroadcastToRoom(roomID string, message []byte) {
 	}
 }
 
-// Gửi tới tất cả phiên của một user
-func (h *Hub) SendToUser(userID string, message []byte) {
-	stuck := make([]*Client, 0, 2)
+// ===== Broadcast =====
+
+// Broadcast cho toàn bộ hệ thống (ít dùng). Nếu cần, gọi thẳng hàm này.
+func (h *Hub) BroadcastAll(message []byte) {
+	stuck := make([]*Client, 0, 8)
 
 	h.Mutex.RLock()
-	if set, ok := h.clientsByUser[userID]; ok {
+	for _, set := range h.clientsByUser {
 		for client := range set {
 			select {
 			case client.send <- message:
 			default:
+				// kênh tắc, thu thập để unregister sau khi nhả lock
 				stuck = append(stuck, client)
 			}
 		}
 	}
 	h.Mutex.RUnlock()
 
+	// Unregister ngoài lock để tránh deadlock
 	for _, c := range stuck {
-		log.Printf("Error sending to user %s. Disconnecting.", userID)
+		log.Printf("Send blocked: disconnecting user %s", c.userID)
 		h.Unregister(c)
 	}
 }

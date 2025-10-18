@@ -37,40 +37,42 @@ func (s *WSService) SetHub(h *ws.Hub) {
 	s.Hub = h
 }
 
-func (s *WSService) SaveMessageAndGetIDsMembers(ctx context.Context, sender_id string, req entities.SendMessageRequest) ([]string, error) {
+func (s *WSService) SaveMessageAndGetIDsMembers(ctx context.Context, sender_id string, req entities.SendMessageRequest) (entities.MessageAndMemberIds, error) {
+	var result entities.MessageAndMemberIds
 	var out []string
 
 	meID, err := helpers.Oid(sender_id)
 	if err != nil {
-		return out, err
+		return result, err
 	}
 	roomID, err := helpers.Oid(req.RoomID)
 	if err != nil {
-		return out, err
+		return result, err
 	}
 
 	// 1) room
 	rm, err := s.RoomRepo.FindRoomByID(ctx, roomID)
 	if err != nil {
 		if err == mongo.ErrNoDocuments {
-			return out, ErrNotFound
+			return result, ErrNotFound
 		}
-		return out, err
+		return result, err
 	}
 
 	// 2) kiểm tra membership của tôi
 	_, err = s.UserRepo.FindMembershipOfUser(ctx, roomID, meID)
 	if err != nil {
 		if err == mongo.ErrNoDocuments {
-			return out, ErrForbidden
+			return result, ErrForbidden
 		}
-		return out, err
+		return result, err
 	}
 
-	_, err = s.SaveMessage(ctx, sender_id, req)
+	message, err := s.SaveMessage(ctx, sender_id, req)
 	if err != nil {
-		return out, err
+		return result, err
 	}
+	result.Message = message
 
 	for _, v := range rm.Participants {
 		uid := v.Hex()
@@ -78,8 +80,9 @@ func (s *WSService) SaveMessageAndGetIDsMembers(ctx context.Context, sender_id s
 			out = append(out, uid)
 		}
 	}
+	result.MemberIds = out
 
-	return out, nil
+	return result, nil
 }
 
 // SaveMessage nhận request từ FE (REST hoặc WS) và trả về Message đã lưu (entities)
@@ -154,11 +157,12 @@ func (s *WSService) SaveMessage(ctx context.Context, sender_id string, req entit
 		}
 	}
 	out = entities.Message{
-		ID:     saved.ID.Hex(),
-		RoomID: saved.RoomID.Hex(),
-		Seq:    saved.Seq,
-		Type:   entities.MessageType(saved.Type),
-		IsMe:   true,
+		ID:           saved.ID.Hex(),
+		ClientTempId: req.ClientTempId,
+		RoomID:       saved.RoomID.Hex(),
+		Seq:          saved.Seq,
+		Type:         entities.MessageType(saved.Type),
+		IsMe:         true,
 		Sender: entities.UserBrief{
 			ID:     sender.ID.Hex(),
 			Name:   sender.Username,
