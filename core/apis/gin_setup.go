@@ -11,7 +11,6 @@ import (
 
 func Setup() *gin.Engine {
 	app := gin.New()
-	app.RedirectTrailingSlash = false
 	// Logging to a file.
 	f, _ := os.Create("logs/application.log")
 	gin.DisableConsoleColor()
