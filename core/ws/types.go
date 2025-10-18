@@ -1,6 +1,10 @@
 package ws
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"melo-chat-be/core/entities"
+	"time"
+)
 
 type EventType string
 
@@ -24,6 +28,7 @@ const (
 
 	// Chat/messages
 	ChatSend    EventType = "chat:send"
+	ChatAck     EventType = "chat:ack"
 	ChatReceive EventType = "chat:receive"
 	ChatErr     EventType = "chat:err"
 )
@@ -39,6 +44,32 @@ type Envelope struct {
 type RoomPayload struct {
 	RoomID string `json:"room_id"`
 }
+
+type (
+	ChatBaseData struct {
+		MessageID string    `json:"message_id"`
+		RoomID    string    `json:"room_id"`
+		CreatedAt time.Time `json:"created_at"`
+	}
+	ChatAckData struct {
+		ChatBaseData
+		ClientTempId string `json:"client_temp_id"`
+	}
+	ChatReceiveData struct {
+		ChatAckData
+		Sender entities.UserBrief `json:"sender"`
+		Seq    int64              `json:"seq"`
+		Type   string             `json:"type"` // text|file
+		Text   string             `json:"text,omitempty"`
+	}
+	ChatRoomNotify struct {
+		ChatBaseData
+		SenderID  string `json:"sender_id"`
+		Seq       int64  `json:"seq"`
+		Snippet   string `json:"snippet"`
+		UnreadInc int    `json:"unread_inc"`
+	}
+)
 
 func MustJSON(v any) []byte {
 	b, _ := json.Marshal(v)

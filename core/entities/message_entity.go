@@ -10,9 +10,10 @@ const (
 )
 
 type SendMessageRequest struct {
-	RoomID string      `json:"room_id"`
-	Type   MessageType `json:"type"` // text|file
-	Text   string      `json:"text,omitempty"`
+	RoomID       string      `json:"room_id"`
+	ClientTempId string      `json:"client_temp_id"`
+	Type         MessageType `json:"type"` // text|file
+	Text         string      `json:"text,omitempty"`
 	// nếu upload qua REST: danh sách attachment meta sau khi upload xong
 	Attachments []Attachment `json:"attachments,omitempty"`
 	// reply
@@ -40,6 +41,7 @@ type ReplyInfo struct {
 // DTO trả xuống FE
 type Message struct {
 	ID            string         `json:"id"`
+	ClientTempId  string         `json:"client_temp_id"`
 	RoomID        string         `json:"room_id"`
 	Seq           int64          `json:"seq"`
 	Type          MessageType    `json:"type"`  // text|file
@@ -52,4 +54,9 @@ type Message struct {
 	DeletedForAll bool           `json:"deleted_for_all,omitempty"`
 	Reactions     map[string]int `json:"reactions,omitempty"`
 	ReplyTo       *ReplyInfo     `json:"reply_to,omitempty"`
+}
+
+type MessageAndMemberIds struct {
+	Message   Message
+	MemberIds []string
 }
