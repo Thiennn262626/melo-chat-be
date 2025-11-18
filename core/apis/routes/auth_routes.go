@@ -19,7 +19,7 @@ func AuthRoutes(router *gin.RouterGroup, container *dependencies.Container) {
 
 		// session handler
 		protected := auth.Group("/")
-		protected.Use(middlewares.AuthMiddleware(container))
+		protected.Use(middlewares.AuthMiddleware())
 		{
 			protected.POST("/logout", authCtr.LogoutHandler)
 			protected.GET("/sessions", authCtr.ListSessionsHandler)

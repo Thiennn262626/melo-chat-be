@@ -1,6 +1,7 @@
 package middlewares
 
 import (
+	"melo-chat-be/core/constants"
 	"melo-chat-be/core/utils"
 	"net/http"
 
@@ -8,19 +9,19 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-// AuthMiddleware kiểm tra token từ header Cookie
+// RefreshTokenMiddleware kiểm tra token từ header Cookie
 func RefreshTokenMiddleware() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		// Lấy token từ header Authorization
 		cookieHeader, err := ctx.Cookie("refresh_token")
 		if err != nil {
-			ctx.JSON(http.StatusUnauthorized, gin.H{"error": "Missing token"})
+			ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Missing token"})
 			return
 		}
 		// TODO: Kiểm tra token có hợp lệ không
 		claims, err := ValidateRefreshToken(cookieHeader)
 		if err != nil {
-			ctx.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+			ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
 			return
 		}
 		// kiểm tra session tồn tại thay vì chỉ blacklist
@@ -30,7 +31,7 @@ func RefreshTokenMiddleware() gin.HandlerFunc {
 		// 	return nil, errors.New("refresh token is revoked or expired")
 		// }
 		// Lưu thông tin người dùng vào context
-		ctx.Set("claims", claims)
+		ctx.Set(constants.CtxUserID, claims.Subject)
 		// Token hợp lệ, tiếp tục xử lý request
 		ctx.Next()
 	}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"melo-chat-be/config"
 	"melo-chat-be/core/apis/services"
+	"melo-chat-be/core/constants"
 	"melo-chat-be/core/entities"
 	"melo-chat-be/core/utils"
 	"net/http"
@@ -102,14 +103,13 @@ func (ac *AuthController) LogoutHandler(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, resp)
 }
 func (ac *AuthController) ReFreshTokenHandler(ctx *gin.Context) {
-	claims, err := utils.GetClaims(ctx)
-	if err != nil {
-		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_BAD_REQUEST, "", err.Error())
+	meID := ctx.GetString(constants.CtxUserID)
+	if meID == "" {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, constants.CtxUserID, "bad_request")
 		ctx.JSON(http.StatusBadRequest, resp)
 		return
 	}
-
-	token, err := utils.JWT.GenerateAccessToken(claims.Subject)
+	var token, err = utils.JWT.GenerateAccessToken(meID)
 	if err != nil {
 		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_BAD_REQUEST, "", err.Error())
 		ctx.JSON(http.StatusBadRequest, resp)
@@ -121,20 +121,13 @@ func (ac *AuthController) ReFreshTokenHandler(ctx *gin.Context) {
 }
 
 func (ac *AuthController) ListSessionsHandler(ctx *gin.Context) {
-	userIdRaw, exists := ctx.Get("user_id")
-	if !exists {
-		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_INTERNAL, "không thể lấy email từ context", "không thể lấy email từ context")
-		ctx.JSON(http.StatusInternalServerError, resp)
+	meID := ctx.GetString(constants.CtxUserID)
+	if meID == "" {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, constants.CtxUserID, "bad_request")
+		ctx.JSON(http.StatusBadRequest, resp)
 		return
 	}
-
-	user_id, ok := userIdRaw.(string)
-	if !ok {
-		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_INTERNAL, "email trong context không phải kiểu string", "email trong context không phải kiểu string")
-		ctx.JSON(http.StatusInternalServerError, resp)
-		return
-	}
-	sessions, err := ac.Service.GetUserSessions(ctx, user_id)
+	sessions, err := ac.Service.GetUserSessions(ctx, meID)
 
 	if err != nil {
 		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_INTERNAL, "email trong context không phải kiểu string", err.Error())
@@ -146,22 +139,15 @@ func (ac *AuthController) ListSessionsHandler(ctx *gin.Context) {
 }
 
 func (ac *AuthController) LogoutSessionHandler(ctx *gin.Context) {
-	userIdRaw, exists := ctx.Get("user_id")
-	if !exists {
-		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_INTERNAL, "không thể lấy email từ context", "không thể lấy email từ context")
-		ctx.JSON(http.StatusInternalServerError, resp)
+	meID := ctx.GetString(constants.CtxUserID)
+	if meID == "" {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, constants.CtxUserID, "bad_request")
+		ctx.JSON(http.StatusBadRequest, resp)
 		return
 	}
-
-	user_id, ok := userIdRaw.(string)
-	if !ok {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"errors": "email trong context không phải kiểu string"})
-		return
-	}
-
 	jti := ctx.Param("jti")
 
-	err := ac.Service.RevokeSession(ctx, user_id, jti)
+	err := ac.Service.RevokeSession(ctx, meID, jti)
 	if err != nil {
 		ctx.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

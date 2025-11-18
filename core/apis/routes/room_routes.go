@@ -15,5 +15,7 @@ func RoomRouter(router *gin.RouterGroup, container *dependencies.Container) {
 		room.GET("/", roomCtr.ListMyRoomsHandler)
 		room.GET("/:id", roomCtr.RoomDetailHandler)
 		room.GET("/search", roomCtr.SearchRoomsHandler)
+		room.POST("/set-read/:id", roomCtr.SetReadRoomHandler)
+		room.POST("/set-unread/:id", roomCtr.SetUnreadRoomHandler)
 	}
 }

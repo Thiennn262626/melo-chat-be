@@ -13,7 +13,7 @@ func DefaultConfig() Config {
 	return Config{
 		ReadLimit:  1 << 20, // 1MB
 		WriteWait:  10 * time.Second,
-		PongWait:   60 * time.Second,
-		PingPeriod: 25 * time.Second,
+		PongWait:   40 * time.Second, //60
+		PingPeriod: 20 * time.Second, // 25
 	}
 }

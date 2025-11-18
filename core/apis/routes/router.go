@@ -17,7 +17,7 @@ func SetupRoutes(router *gin.Engine, container *dependencies.Container) {
 		AuthRoutes(api, container)
 
 		protected := api.Group("/")
-		protected.Use(middlewares.AuthMiddleware(container))
+		protected.Use(middlewares.AuthMiddleware())
 		{
 			// user
 			UserRouter(protected, container)
