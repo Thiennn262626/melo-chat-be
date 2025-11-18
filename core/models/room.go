@@ -52,6 +52,7 @@ type MembershipModel struct {
 	ID          primitive.ObjectID `bson:"_id,omitempty"`
 	RoomID      primitive.ObjectID `bson:"roomId"`
 	UserID      primitive.ObjectID `bson:"userId"`
+	NickName    string             `bson:"nickName,omitempty"`
 	Role        Role               `bson:"role"`
 	LastReadSeq int64              `bson:"lastReadSeq"` // đã xem đến seq
 	LastReadAt  time.Time          `bson:"lastReadAt"`

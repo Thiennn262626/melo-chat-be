@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"melo-chat-be/core/apis/services"
+	"melo-chat-be/core/constants"
 	"melo-chat-be/core/entities"
 	"melo-chat-be/core/utils"
 	"net/http"
@@ -20,48 +21,45 @@ func NewUserController(service *services.UserService) *UserController {
 }
 
 func (uc *UserController) GetMyProfileHandler(ctx *gin.Context) {
-	userIdRaw, exists := ctx.Get("user_id")
-	if !exists {
-		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_INTERNAL, "không thể lấy email từ context", "không thể lấy email từ context")
-		ctx.JSON(http.StatusInternalServerError, resp)
+	meID := ctx.GetString(constants.CtxUserID)
+	if meID == "" {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, constants.CtxUserID, "bad_request")
+		ctx.JSON(http.StatusBadRequest, resp)
 		return
 	}
-
-	user_id, ok := userIdRaw.(string)
-	if !ok {
-		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_INTERNAL, "email trong context không phải kiểu string", "email trong context không phải kiểu string")
-		ctx.JSON(http.StatusInternalServerError, resp)
-		return
-	}
-
-	user_profile, err := uc.Service.GetMyProfile(ctx, user_id)
+	userProfile, err := uc.Service.GetMyProfile(ctx, meID)
 	if err != nil {
 		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_BAD_REQUEST, err.Error(), "")
 		ctx.JSON(http.StatusBadRequest, resp)
 		return
 	}
-	resp := utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, user_profile)
+	resp := utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, userProfile)
 	ctx.JSON(http.StatusOK, resp)
 }
 
-func (u *UserController) SearchUsersHandler(c *gin.Context) {
-	meID := c.GetString("user_id")
-	q := strings.TrimSpace(c.DefaultQuery("q", ""))
-	skip, _ := strconv.Atoi(c.DefaultQuery("skip", "0"))
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+func (uc *UserController) SearchUsersHandler(ctx *gin.Context) {
+	meID := ctx.GetString(constants.CtxUserID)
+	if meID == "" {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, constants.CtxUserID, "bad_request")
+		ctx.JSON(http.StatusBadRequest, resp)
+		return
+	}
+	q := strings.TrimSpace(ctx.DefaultQuery("q", ""))
+	skip, _ := strconv.Atoi(ctx.DefaultQuery("skip", "0"))
+	limit, _ := strconv.Atoi(ctx.DefaultQuery("limit", "20"))
 	if limit <= 0 || limit > 50 {
 		limit = 20
 	}
 
-	page, err := u.Service.SearchPeople(c.Request.Context(), meID, q, skip, limit)
+	page, err := uc.Service.SearchPeople(ctx.Request.Context(), meID, q, skip, limit)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError,
+		ctx.JSON(http.StatusInternalServerError,
 			utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, err.Error(), "server_error"))
 		return
 	}
-	c.JSON(http.StatusOK, utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, page))
+	ctx.JSON(http.StatusOK, utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, page))
 }
 
-func (u *UserController) CheckAuthHandler(c *gin.Context) {
-	c.JSON(http.StatusOK, utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, nil))
+func (uc *UserController) CheckAuthHandler(ctx *gin.Context) {
+	ctx.JSON(http.StatusOK, utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, nil))
 }

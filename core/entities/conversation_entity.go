@@ -76,6 +76,9 @@ func (r *RoomDetail) UpdateRoomNameForDM(meID string) {
 }
 
 // Rooms & messages
+type RoomIDRequest struct {
+	ID string `json:"id" binding:"required" validate:"required"`
+}
 type CreateRoomRequest struct {
 	Type           RoomType `json:"type"` // dm|group
 	Name           string   `json:"name,omitempty"`

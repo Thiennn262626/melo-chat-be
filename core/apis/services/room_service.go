@@ -258,3 +258,44 @@ func (s *RoomService) GetRoomDetail(
 
 	return out, nil
 }
+
+func (s *RoomService) SetReadOrUnread(ctx context.Context, meHex string, roomHex string, isUnread bool) (entities.RoomDetail, error) {
+	var out entities.RoomDetail
+
+	meID, err := helpers.Oid(meHex)
+	if err != nil {
+		return out, err
+	}
+	roomID, err := helpers.Oid(roomHex)
+	if err != nil {
+		return out, err
+	}
+
+	// 1) kiểm tra membership của tôi
+	mem, err := s.UserRepo.FindMembershipOfUser(ctx, roomID, meID)
+	if err != nil {
+		if err == mongo.ErrNoDocuments {
+			return out, ErrForbidden
+		}
+		return out, err
+	}
+
+	unread, err := s.RoomRepo.SetReadOrUnread(ctx, roomID, meID, isUnread)
+	if err != nil {
+		return out, err
+	}
+
+	out = entities.RoomDetail{
+		Me: entities.MembershipLite{
+			Role:        entities.Role(mem.Role),
+			LastReadSeq: mem.LastReadSeq,
+			LastReadAt:  mem.LastReadAt,
+			Unread:      unread,
+		},
+	}
+
+	// 5) nếu là DM => đổi tên hiển thị = tên người còn lại
+	out.UpdateRoomNameForDM(meHex)
+
+	return out, nil
+}

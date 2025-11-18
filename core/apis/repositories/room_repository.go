@@ -164,6 +164,24 @@ func (r *RoomRepository) ResetUnreadAndSetLastRead(ctx context.Context, roomID, 
 	return err
 }
 
+// Đánh dấu đã đọc/chưa đọc: set unread = 0 / 1
+func (r *RoomRepository) SetReadOrUnread(ctx context.Context, roomID, userID primitive.ObjectID, isUnread bool) (int64, error) {
+	if userID.IsZero() {
+		return 0, errors.New("userID required")
+	}
+	unread := 0
+	if isUnread {
+		unread = 1
+	}
+	update := bson.M{
+		"$set": bson.M{
+			"unread": unread,
+		},
+	}
+	_, err := r.memberships().UpdateOne(ctx, bson.M{"roomId": roomID, "userId": userID}, update)
+	return int64(unread), err
+}
+
 func (r *RoomRepository) IsMember(ctx context.Context, roomID, userID primitive.ObjectID) (bool, error) {
 	err := r.memberships().FindOne(ctx, bson.M{
 		"roomId": roomID,

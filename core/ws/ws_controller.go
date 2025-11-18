@@ -2,6 +2,7 @@ package ws
 
 import (
 	"log"
+	"melo-chat-be/core/constants"
 	"net/http"
 	"time"
 
@@ -67,13 +68,19 @@ func (ctl *WSController) Handle(c *gin.Context) {
 		return
 	}
 	_ = conn.SetReadDeadline(time.Now().Add(ctl.cfg.PongWait))
-	meID := c.GetString("user_id")
 
+	meID := c.GetString(constants.CtxUserID)
 	if meID == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "Unauthorized: user_id not found in context"})
 		return
 	}
-	client := NewClient(ctl.hub, meID, conn, ctl.cfg)
+
+	accessTokenExpiresAt := c.GetString(constants.CtxAccessTokenExpires)
+	loc := time.Local
+	// Month đã được validate regex YYYY-MM; parse an toàn:
+	t, err := time.ParseInLocation(constants.LayoutDateTime, accessTokenExpiresAt, loc)
+
+	client := NewClient(ctl.hub, meID, conn, ctl.cfg, t)
 	ctl.hub.register <- client
 
 	// chạy pumps

@@ -3,6 +3,7 @@ package controllers
 import (
 	"errors"
 	"melo-chat-be/core/apis/services"
+	"melo-chat-be/core/constants"
 	"melo-chat-be/core/entities"
 	"melo-chat-be/core/helpers"
 	"melo-chat-be/core/utils"
@@ -20,7 +21,12 @@ func NewRoomController(service *services.RoomService) *RoomController {
 	return &RoomController{Service: service}
 }
 func (c *RoomController) CheckDMExistHandler(ctx *gin.Context) {
-	meID := ctx.GetString("user_id") // từ middleware
+	meID := ctx.GetString(constants.CtxUserID) // từ middleware
+	if meID == "" {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, constants.CtxUserID, "bad_request")
+		ctx.JSON(http.StatusBadRequest, resp)
+		return
+	}
 	other := ctx.Query("other_id")
 	if other == "" {
 		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_BIND_QUERY, "", "other_id required")
@@ -52,7 +58,12 @@ func (c *RoomController) CheckDMExistHandler(ctx *gin.Context) {
 }
 
 func (c *RoomController) CreateRoomHandler(ctx *gin.Context) {
-	meID := ctx.GetString("user_id")
+	meID := ctx.GetString(constants.CtxUserID)
+	if meID == "" {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, constants.CtxUserID, "bad_request")
+		ctx.JSON(http.StatusBadRequest, resp)
+		return
+	}
 	var req entities.CreateRoomRequest
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_BIND_QUERY, "", "bad body")
@@ -83,7 +94,12 @@ func (c *RoomController) CreateRoomHandler(ctx *gin.Context) {
 }
 
 func (c *RoomController) ListMyRoomsHandler(ctx *gin.Context) {
-	meID := ctx.GetString("user_id")
+	meID := ctx.GetString(constants.CtxUserID)
+	if meID == "" {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, constants.CtxUserID, "bad_request")
+		ctx.JSON(http.StatusBadRequest, resp)
+		return
+	}
 	skip, _ := strconv.Atoi(ctx.DefaultQuery("skip", "0"))
 	limit, _ := strconv.Atoi(ctx.DefaultQuery("limit", "20"))
 	if limit <= 0 || limit > 100 {
@@ -102,7 +118,12 @@ func (c *RoomController) ListMyRoomsHandler(ctx *gin.Context) {
 
 // controllers/room_controller.go
 func (c *RoomController) RoomDetailHandler(ctx *gin.Context) {
-	meID := ctx.GetString("user_id")
+	meID := ctx.GetString(constants.CtxUserID)
+	if meID == "" {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, constants.CtxUserID, "bad_request")
+		ctx.JSON(http.StatusBadRequest, resp)
+		return
+	}
 	roomHex := ctx.Param("id")
 	if roomHex == "" {
 		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, "room_id is required", "bad_request")
@@ -130,7 +151,12 @@ func (c *RoomController) RoomDetailHandler(ctx *gin.Context) {
 }
 
 func (c *RoomController) SearchRoomsHandler(ctx *gin.Context) {
-	meID := ctx.GetString("user_id")
+	meID := ctx.GetString(constants.CtxUserID)
+	if meID == "" {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, constants.CtxUserID, "bad_request")
+		ctx.JSON(http.StatusBadRequest, resp)
+		return
+	}
 	q := ctx.DefaultQuery("q", "")
 	skip, _ := strconv.Atoi(ctx.DefaultQuery("skip", "0"))
 	limit, _ := strconv.Atoi(ctx.DefaultQuery("limit", "20"))
@@ -141,4 +167,52 @@ func (c *RoomController) SearchRoomsHandler(ctx *gin.Context) {
 		return
 	}
 	ctx.JSON(http.StatusOK, utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, page))
+}
+
+func (c *RoomController) SetReadRoomHandler(ctx *gin.Context) {
+	meID := ctx.GetString(constants.CtxUserID)
+	if meID == "" {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, constants.CtxUserID, "bad_request")
+		ctx.JSON(http.StatusBadRequest, resp)
+		return
+	}
+	roomHex := ctx.Param("id")
+	if roomHex == "" {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, "room_id is required", "bad_request")
+		ctx.JSON(http.StatusBadRequest, resp)
+		return
+	}
+
+	room, err := c.Service.SetReadOrUnread(ctx.Request.Context(), meID, roomHex, false)
+	if err != nil {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, err.Error(), "not_found")
+		ctx.JSON(http.StatusNotFound, resp)
+		return
+	}
+	resp := utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, room)
+	ctx.JSON(http.StatusOK, resp)
+}
+
+func (c *RoomController) SetUnreadRoomHandler(ctx *gin.Context) {
+	meID := ctx.GetString(constants.CtxUserID)
+	if meID == "" {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, constants.CtxUserID, "bad_request")
+		ctx.JSON(http.StatusBadRequest, resp)
+		return
+	}
+	roomHex := ctx.Param("id")
+	if roomHex == "" {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, "room_id is required", "bad_request")
+		ctx.JSON(http.StatusBadRequest, resp)
+		return
+	}
+
+	room, err := c.Service.SetReadOrUnread(ctx.Request.Context(), meID, roomHex, true)
+	if err != nil {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, err.Error(), "not_found")
+		ctx.JSON(http.StatusNotFound, resp)
+		return
+	}
+	resp := utils.BuildResponseSuccess(entities.MESSAGE_SUCCESS, room)
+	ctx.JSON(http.StatusOK, resp)
 }

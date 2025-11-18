@@ -3,6 +3,7 @@ package controllers
 import (
 	"errors"
 	"melo-chat-be/core/apis/services"
+	"melo-chat-be/core/constants"
 	"melo-chat-be/core/entities"
 	"melo-chat-be/core/utils"
 	"net/http"
@@ -20,7 +21,12 @@ func NewMessageController(service *services.WSService) *MessageController {
 }
 
 func (c *MessageController) SendMessageHandler(ctx *gin.Context) {
-	meID := ctx.GetString("user_id")
+	meID := ctx.GetString(constants.CtxUserID)
+	if meID == "" {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, constants.CtxUserID, "bad_request")
+		ctx.JSON(http.StatusBadRequest, resp)
+		return
+	}
 	var req entities.SendMessageRequest
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_BIND_QUERY, "", "bad body")
@@ -40,11 +46,13 @@ func (c *MessageController) SendMessageHandler(ctx *gin.Context) {
 }
 
 func (c *MessageController) GetMessageByRoomIdHandler(ctx *gin.Context) {
-	meID := ctx.GetString("user_id")
-	roomHex := ctx.Param("id") // /api/rooms/:id/messages
-	if roomHex == "" {
-		roomHex = ctx.Param("roomId")
+	meID := ctx.GetString(constants.CtxUserID)
+	if meID == "" {
+		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, constants.CtxUserID, "bad_request")
+		ctx.JSON(http.StatusBadRequest, resp)
+		return
 	}
+	roomHex := ctx.Param("id")
 	if roomHex == "" {
 		resp := utils.BuildResponseFailed(entities.MESSAGE_FAILED_NOT_FOUND, "room_id is required", "bad_request")
 		ctx.JSON(http.StatusBadRequest, resp)

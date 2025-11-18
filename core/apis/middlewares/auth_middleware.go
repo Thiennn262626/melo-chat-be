@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"melo-chat-be/core/dependencies"
+	"melo-chat-be/core/constants"
 	"melo-chat-be/core/utils"
 	"net/http"
 	"strings"
@@ -13,19 +13,19 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-func AuthMiddleware(container *dependencies.Container) gin.HandlerFunc {
+func AuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Lấy token từ header Authorization: Bearer <token>
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "Thiếu Authorization header"})
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Thiếu Authorization header"})
 			c.Abort()
 			return
 		}
 
 		parts := strings.Split(authHeader, " ")
 		if len(parts) != 2 || parts[0] != "Bearer" {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "Sai định dạng token"})
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Sai định dạng token"})
 			c.Abort()
 			return
 		}
@@ -34,12 +34,11 @@ func AuthMiddleware(container *dependencies.Container) gin.HandlerFunc {
 
 		claims, err := utils.JWT.DecodeAccessToken(tokenString)
 		if err != nil {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
 			c.Abort()
 			return
 		}
-		user_id := claims.Subject
-		c.Set("user_id", user_id)
+		c.Set(constants.CtxUserID, claims.Subject)
 
 		c.Next()
 	}

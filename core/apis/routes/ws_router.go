@@ -9,7 +9,7 @@ import (
 
 func WebSocketRouter(router *gin.RouterGroup, container *dependencies.Container) {
 	wsCtr := container.WSController
-	router.Use(middlewares.WSAuthMiddleware(container))
+	router.Use(middlewares.WSAuthMiddleware())
 	{
 		router.GET("", wsCtr.Handle)
 	}
