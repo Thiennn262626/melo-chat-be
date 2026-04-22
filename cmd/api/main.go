@@ -1,19 +1,19 @@
 package main
 
 import (
-	"melo-chat-be/config"
-	"melo-chat-be/core/apis"
-	"melo-chat-be/core/apis/routes"
-	"melo-chat-be/core/dependencies"
+	"melo-chat-be/internal/apis"
+	"melo-chat-be/internal/apis/routes"
+	"melo-chat-be/internal/configs"
+	"melo-chat-be/internal/dependencies"
 )
 
 func main() {
-	err := config.LoadEnv()
+	err := configs.LoadEnv()
 	if err != nil {
 		panic(err)
 	}
-	config.ConnectDB()
-	config.InitRedis()
+	configs.ConnectDB()
+	configs.InitRedis()
 
 	container := dependencies.InitContainer()
 	engine := apis.Setup()
@@ -21,7 +21,7 @@ func main() {
 
 	// ws.WsManager.StartTokenMonitor()
 
-	port := config.GetPort()
+	port := configs.GetPort()
 	engine.Run(":" + port)
 
 }
